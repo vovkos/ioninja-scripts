@@ -138,7 +138,7 @@ ToStringFunc* getElementValueStringFunc(
 	}
 
 	jnc.DataPtrType* ptrType = type.getDataPtrType(,, ptrTypeFlags); // the storage type, see getItemValueString
-	return [=] string_t(void const* p) {
+	return [=] string_t (void const* p) {
 		return displayType.getValueString(ptrType.load(p), formatSpec);
 	};
 }
