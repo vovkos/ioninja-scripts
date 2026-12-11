@@ -9,8 +9,41 @@ import "std_String.jnc"
 
 //..............................................................................
 
-string_t const SerialTapProBootloaderFileName = __DIR__ "/firmware/serial-tap-pro-1.2-bl.rpd";
-string_t const SerialTapProFirmwareFileName   = __DIR__ "/firmware/serial-tap-pro-1.4.rpd";
+// the MAX10 chip is identified by the hardware version (HW_Rev in the FPGA bitstream)
+
+enum SerialTapProHardwareVersion {
+	Max10M08 = 0x01,
+	Max10M25 = 0x02,
+}
+
+// ioninja-hwc before this can't flash 10M25 (CFM1 base, atom index above 16 bits)
+
+uint32_t const SerialTapProMax10M25HwcVersion = 0x00060001;
+
+struct SerialTapProFirmware {
+	string_t m_bootloaderFileName;
+	string_t m_firmwareFileName;
+	size_t m_fpgaBaseIndex; // CFM1 start (in 32-bit atoms)
+}
+
+SerialTapProFirmware getSerialTapProFirmware(uint8_t hardwareVersion) {
+	SerialTapProFirmware firmware;
+
+	switch (hardwareVersion) {
+	case SerialTapProHardwareVersion.Max10M25:
+		firmware.m_bootloaderFileName = __DIR__ "/firmware/serial-tap-pro-1.2-bl-10m25.rpd";
+		firmware.m_firmwareFileName = __DIR__ "/firmware/serial-tap-pro-1.4-10m25.rpd";
+		firmware.m_fpgaBaseIndex = 0x2400;
+		break;
+
+	default: // Max10M08
+		firmware.m_bootloaderFileName = __DIR__ "/firmware/serial-tap-pro-1.2-bl.rpd";
+		firmware.m_firmwareFileName = __DIR__ "/firmware/serial-tap-pro-1.4.rpd";
+		firmware.m_fpgaBaseIndex = 0x2000;
+	}
+
+	return firmware;
+}
 
 enum SerialTapProUsb {
 	VendorId             = 0x326f,

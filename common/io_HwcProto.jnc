@@ -10,12 +10,19 @@ namespace io {
 enum HwcMsgCode: uint8_t {
 	// generic
 
+	// in
+
 	Success     = 0,
 	ErrorString = 1,
 	Error       = 32,
 	Progress    = 26,
 	Tx          = 2,
 	Rx          = 3,
+	Version     = 73, // uint32_t 0x00MMmmrr
+
+	// out
+
+	GetVersion  = 74,
 
 	// hardware: serial
 

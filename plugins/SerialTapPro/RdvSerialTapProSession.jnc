@@ -74,6 +74,7 @@ protected:
 	iox.RendezvousHwcDevice* m_device;
 	iox.HwcFpgaUploader m_uploader;
 	ui.FpgaUploaderProgressDlg m_uploaderDlg;
+	SerialTapProFirmware m_firmware;
 	SerialTapProDecoder m_decoder;
 	io.AutoBaudRate* m_abr[2];
 
@@ -148,7 +149,10 @@ protected:
 	void onConnected();
 	void onDisconnected();
 	void onTransportStateChanged();
-	void onFirmwareVersion(io.RpdVersion version);
+	void onVersion(
+		uint32_t hwcVersion,
+		io.RpdVersion rpdVersion
+	);
 	void onUpdateCompleted(bool result);
 
 	override void onMsg(io.HwcMsgHdr const* hdr);
@@ -205,7 +209,7 @@ RdvSerialTapProSession.construct(doc.PluginHost* pluginHost) {
 
 	createUi();
 
-	m_uploader.m_onVersion += onFirmwareVersion;
+	m_uploader.m_onVersion += onVersion;
 	m_uploader.m_onUpdateCompleted += onUpdateCompleted;
 	m_rdv.m_onConnected += onConnected;
 	m_rdv.m_onDisconnected += onDisconnected;
@@ -408,14 +412,24 @@ catch:
 	disconnect();
 }
 
-void RdvSerialTapProSession.onFirmwareVersion(io.RpdVersion version) {
+void RdvSerialTapProSession.onVersion(
+	uint32_t hwcVersion,
+	io.RpdVersion rpdVersion
+) {
 	// same as the local session: old firmware needs the bootloader updated first
 
-	if (version.m_firmwareVersion < 0x0102) {
+	m_firmware = getSerialTapProFirmware(rpdVersion.m_hardwareVersion);
+
+	if (rpdVersion.m_hardwareVersion == SerialTapProHardwareVersion.Max10M25 &&
+		hwcVersion < SerialTapProMax10M25HwcVersion
+	)
+		throw "ioninja-hwc on the remote host is too old for this Serial Tap Pro (MAX10-25); please update it";
+
+	if (rpdVersion.m_firmwareVersion < 0x0102) {
 		m_state = State.UploadingBootloader;
-		m_uploader.update(SerialTapProBootloaderFileName, true);
+		m_uploader.update(m_firmware.m_bootloaderFileName, true);
 	} else
-		m_uploader.update(SerialTapProFirmwareFileName);
+		m_uploader.update(m_firmware.m_firmwareFileName);
 
 	return;
 
@@ -432,7 +446,7 @@ void RdvSerialTapProSession.onUpdateCompleted(bool result) {
 
 	if (m_state == State.UploadingBootloader) {
 		m_state = State.UploadingFirmware;
-		m_uploader.update(SerialTapProFirmwareFileName);
+		m_uploader.update(m_firmware.m_firmwareFileName);
 	} else
 		requestCapture();
 

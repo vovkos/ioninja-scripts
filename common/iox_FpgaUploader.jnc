@@ -302,13 +302,16 @@ void FpgaUploader.sendNextBlock(bool isCheckRequired) {
 	m_block.setSize(size);
 	memcpy(m_block.m_p, p, size);
 
-	size_t atomIdx = (m_fileOffset - sizeof(io.RpdHdr)) / AtomSize;
+	size_t atomIdx = m_baseIndex + (m_fileOffset - sizeof(io.RpdHdr)) / AtomSize;
+
+	// control transfer wIndex and wValue are 16-bit; atom index bits
+	// above 16 (e.g. 10M25 images) go to the high byte of wValue
 
 	m_device.controlTransfer(
 		UsbControlReqType.VendorOut,
 		UsbControlReqCode.Write,
-		size / AtomSize,
-		m_baseIndex + atomIdx,
+		(size / AtomSize) | ((atomIdx >> 16) << 8),
+		atomIdx & 0xffff,
 		m_block.m_p,
 		size,,
 		onTransferCompleted~(m_syncId) @ m_mainThreadScheduler
