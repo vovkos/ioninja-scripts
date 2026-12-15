@@ -354,8 +354,9 @@ CheckStatusResult FpgaUploader.checkStatusOnce(Status errorMask) {
 	if (m_state == FpgaUploaderState.Loading && status == 0xffff) // bogus intermittent state during load
 		return CheckStatusResult.Busy;
 	else if (status & errorMask) {
+		size_t offset = (m_fileOffset - sizeof(io.RpdHdr) - 1) & ~(BlockSize - 1);
 		std.setError($"FPGA loader error at index 0x%x: %2"(
-			m_baseIndex + (m_fileOffset - sizeof(io.RpdHdr)) / AtomSize,
+			m_baseIndex + offset / AtomSize,
 			typeof(Status).getValueString(status))
 		);
 
