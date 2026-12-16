@@ -18,12 +18,6 @@ enum SerialTapProFirmwareVersion { // RpdFile.m_firmwareVersion
 	BootloaderFix = 0x0102, // bootloaders before 1.2 don't write the 2nd sector
 }
 
-enum SerialTapProBaseIndex {
-	Max10M08 = 0x2000,
-	Max10M25 = 0x2400,
-	Default  = Max10M08,
-}
-
 string_t const SerialTapProBlFirmwareFileName    = __DIR__ "/firmware/serial-tap-pro-1.2-bl.rpd";
 string_t const SerialTapProFirmwareFileName      = __DIR__ "/firmware/serial-tap-pro-1.4.rpd";
 string_t const SerialTapPro10M25FirmwareFileName = __DIR__ "/firmware/serial-tap-pro-1.4-10m25.rpd";

@@ -46,6 +46,7 @@ protected:
 	enum {
 		CypressBufferSize         = 4 * 1024, // 4K (2K built-in in Cypress + 512 FPGA FIFO)
 		CypressClearBufferTimeout = 200,      // 0.2 sec
+		FpgaUploadBaseIndex       = 0x2000,
 		FpgaFreq                  = 48000000,
 		BaudRateCap               = 2500000,  // artificial cap (brave ones can edit this)
 	}
@@ -478,14 +479,14 @@ bool errorcode SerialTapProSession.updateFirmware() {
 		m_uploader.update(
 			m_device,
 			SerialTapPro10M25FirmwareFileName,
-			SerialTapProBaseIndex.Max10M25
+			FpgaUploadBaseIndex
 		);
 	} else if (version.m_firmwareVersion < SerialTapProFirmwareVersion.BootloaderFix) {
 		m_state = State.UploadingBootloader;
 		m_uploader.update(
 			m_device,
 			SerialTapProBlFirmwareFileName,
-			SerialTapProBaseIndex.Default,
+			FpgaUploadBaseIndex
 			true
 		);
 	} else {
@@ -493,7 +494,7 @@ bool errorcode SerialTapProSession.updateFirmware() {
 		m_uploader.update(
 			m_device,
 			SerialTapProFirmwareFileName,
-			SerialTapProBaseIndex.Default
+			FpgaUploadBaseIndex
 		);
 	}
 
