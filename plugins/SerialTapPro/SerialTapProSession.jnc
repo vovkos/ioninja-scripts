@@ -486,7 +486,7 @@ bool errorcode SerialTapProSession.updateFirmware() {
 		m_uploader.update(
 			m_device,
 			SerialTapProBlFirmwareFileName,
-			FpgaUploadBaseIndex
+			FpgaUploadBaseIndex,
 			true
 		);
 	} else {
