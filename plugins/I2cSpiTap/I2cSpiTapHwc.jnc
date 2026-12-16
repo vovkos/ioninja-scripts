@@ -13,7 +13,7 @@ import "std_Buffer.jnc"
 import "I2cSpiTapLogRecordCode.jnc"
 import "I2cDecoder.jnc"
 import "SpiDecoder.jnc"
-import "ias_I2cSpiTapDispatchCode.jnc"
+import "I2cSpiTapDispatchCodeBase.jnc"
 
 //..............................................................................
 
@@ -98,7 +98,7 @@ public:
 		io.HwcMsgHdr const* hdr
 	);
 
-	// handles ias.I2cSpiTapDispatchCode; settings take effect on the next capture
+	// handles I2cSpiTapDispatchCodeBase; settings take effect on the next capture
 
 	bool errorcode dispatch(
 		uint64_t code,
@@ -378,43 +378,43 @@ bool errorcode I2cSpiTapHwcUi.dispatch(
 	variant_t* out
 ) {
 	switch (code) {
-	case ias.I2cSpiTapDispatchCode.GetProtocol:
+	case I2cSpiTapDispatchCodeBase.GetProtocol:
 		*out = m_protocolCombo.m_currentData;
 		break;
 
-	case ias.I2cSpiTapDispatchCode.SetProtocol:
+	case I2cSpiTapDispatchCodeBase.SetProtocol:
 		m_protocolCombo.m_currentData = in;
 		break;
 
-	case ias.I2cSpiTapDispatchCode.GetSpiMode:
+	case I2cSpiTapDispatchCodeBase.GetSpiMode:
 		*out = m_spiModeProp.m_value;
 		break;
 
-	case ias.I2cSpiTapDispatchCode.SetSpiMode:
+	case I2cSpiTapDispatchCodeBase.SetSpiMode:
 		m_spiModeProp.m_value = in;
 		break;
 
-	case ias.I2cSpiTapDispatchCode.GetSpiDataBits:
+	case I2cSpiTapDispatchCodeBase.GetSpiDataBits:
 		*out = m_spiDataBitsProp.m_value;
 		break;
 
-	case ias.I2cSpiTapDispatchCode.SetSpiDataBits:
+	case I2cSpiTapDispatchCodeBase.SetSpiDataBits:
 		m_spiDataBitsProp.m_value = in;
 		break;
 
-	case ias.I2cSpiTapDispatchCode.GetSpiBigEndian:
+	case I2cSpiTapDispatchCodeBase.GetSpiBigEndian:
 		*out = m_spiEndiannessProp.m_value;
 		break;
 
-	case ias.I2cSpiTapDispatchCode.SetSpiBigEndian:
+	case I2cSpiTapDispatchCodeBase.SetSpiBigEndian:
 		m_spiEndiannessProp.m_value = in;
 		break;
 
-	case ias.I2cSpiTapDispatchCode.GetSpiFlipMosiMiso:
+	case I2cSpiTapDispatchCodeBase.GetSpiFlipMosiMiso:
 		*out = m_flipAction.m_isChecked;
 		break;
 
-	case ias.I2cSpiTapDispatchCode.SetSpiFlipMosiMiso:
+	case I2cSpiTapDispatchCodeBase.SetSpiFlipMosiMiso:
 		m_flipAction.m_isChecked = in;
 		break;
 

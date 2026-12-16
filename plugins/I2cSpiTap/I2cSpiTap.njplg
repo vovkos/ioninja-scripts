@@ -32,12 +32,12 @@ Decoder.jnc
 I2cSpiTapSession.jnc
 I2cDecoder.jnc
 SpiDecoder.jnc
-ias_I2cSpiTapDispatchCode.jnc
+I2cSpiTapDispatchCodeBase.jnc
 I2cSpiTapDispatchCode.jnc
 
 [dispatch-scripts]
 
-ias_I2cSpiTapDispatchCode.jnc
-ias_I2cSpiTapDispatchBase.jnc
+I2cSpiTapDispatchCodeBase.jnc
+I2cSpiTapDispatchBase.jnc
 I2cSpiTapDispatchCode.jnc
 I2cSpiTapDispatch.jnc

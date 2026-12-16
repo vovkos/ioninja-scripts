@@ -41,10 +41,10 @@ I2cSpiTapLogRecordCode.jnc
 Decoder.jnc
 I2cDecoder.jnc
 SpiDecoder.jnc
-ias_I2cSpiTapDispatchCode.jnc
+I2cSpiTapDispatchCodeBase.jnc
 
 [dispatch-scripts]
 
-ias_I2cSpiTapDispatchCode.jnc
-ias_I2cSpiTapDispatchBase.jnc
+I2cSpiTapDispatchCodeBase.jnc
+I2cSpiTapDispatchBase.jnc
 SshI2cSpiTapDispatch.jnc
