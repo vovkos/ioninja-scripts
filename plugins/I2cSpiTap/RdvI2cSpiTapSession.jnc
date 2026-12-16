@@ -118,6 +118,12 @@ public:
 protected:
 	void onProtocolChanged();
 	void onConnected();
+
+	void onVersion(
+		uint32_t hwcVersion,
+		io.RpdVersion rpdVersion
+	);
+
 	void onDisconnected();
 	void onTransportStateChanged();
 	void onUpdateCompleted(bool result);
@@ -151,6 +157,7 @@ RdvI2cSpiTapSession.construct(doc.PluginHost* pluginHost) {
 
 	createUi();
 
+	m_uploader.m_onVersion += onVersion;
 	m_uploader.m_onUpdateCompleted += onUpdateCompleted;
 	m_rdv.m_onConnected += onConnected;
 	m_rdv.m_onDisconnected += onDisconnected;
@@ -340,6 +347,21 @@ void RdvI2cSpiTapSession.onConnected() {
 
 	m_rdv.writeActivateDeviceMsg(m_device, m_tapUi.getControllerKind(), io.HwcCmdLineFlags.Suspend);
 	m_stdSessionInfoSet.startSession(m_pluginHost.m_mainThreadScheduler);
+	m_uploader.queryVersion();
+	return;
+
+catch:
+	m_logWriter.writeLastError(log.StdRecordCode.Error);
+	disconnect();
+}
+
+void RdvI2cSpiTapSession.onVersion(
+	uint32_t hwcVersion,
+	io.RpdVersion rpdVersion
+) {
+	if (!hwcVersion)
+		throw "a new ioninja-hwc is needed for this version of I2C/SPI decoder";
+
 	m_uploader.update(m_tapUi.getFirmwareFileName());
 	return;
 
