@@ -52,9 +52,10 @@ enum HwcMsgCode: uint8_t {
 
 	// FPGA-based decoders
 
-	FpgaBufferOverflow = 7,
-	FpgaUnexpectedCode = 8,
-	FpgaIncompleteByte = 9,
+	FpgaBufferOverflow   = 7,
+	FpgaUnexpectedCode   = 8,
+	FpgaIncompleteByteEx = 9,  // uint_t bit count
+	FpgaIncompleteByte   = 75,
 
 	// hardware: I2C Tap
 
@@ -81,6 +82,7 @@ enum HwcMsgCode: uint8_t {
 	SpiTapStart          = 20,
 	SpiTapStop           = 21,
 	SpiTapTxRx           = 22,
+	SpiTapCsChanged      = 76, // same layout as SpiCsChangedParams
 
 	// out
 

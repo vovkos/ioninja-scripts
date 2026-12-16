@@ -303,8 +303,12 @@ bool I2cSpiTapHwcUi.writeLog(
 		logWriter.write(I2cSpiTapLogRecordCode.UnexpectedCode, p, size);
 		break;
 
+	case io.HwcMsgCode.FpgaIncompleteByteEx:
+		logWriter.write(I2cSpiTapLogRecordCode.IncompleteByteEx, p, size);
+		break;
+
 	case io.HwcMsgCode.FpgaIncompleteByte:
-		logWriter.write(I2cSpiTapLogRecordCode.IncompleteByte, p, size);
+		logWriter.write(I2cSpiTapLogRecordCode.IncompleteByte);
 		break;
 
 	case io.HwcMsgCode.I2cTapStart:
@@ -341,6 +345,10 @@ bool I2cSpiTapHwcUi.writeLog(
 
 	case io.HwcMsgCode.SpiTapStop:
 		logWriter.write(I2cSpiTapLogRecordCode.SpiStop);
+		break;
+
+	case io.HwcMsgCode.SpiTapCsChanged:
+		logWriter.write(I2cSpiTapLogRecordCode.SpiCsChanged, p, size);
 		break;
 
 	case io.HwcMsgCode.SpiTapTxRx: // MOSI block, then MISO block of the same size
