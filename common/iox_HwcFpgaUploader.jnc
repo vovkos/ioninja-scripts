@@ -284,17 +284,25 @@ void HwcFpgaUploader.processRpdVersion(io.HwcFpgaVersionParams const* params) {
 		break;
 
 	case FpgaUploaderState.CheckingIfUpToDate:
-		bool isUpToDate =
+		if (
 			params.m_status == 0 &&
-			params.m_version.m_firmwareType == m_fileVersion.m_firmwareType &&
-			params.m_version.m_firmwareVersion >= m_fileVersion.m_firmwareVersion;
+			params.m_version.m_firmwareType == m_fileVersion.m_firmwareType
+		)
+			if (params.m_version.m_firmwareMajorVersion > m_fileVersion.m_firmwareMajorVersion) {
+				uint16_t firmwareVersion = params.m_version.m_firmwareVersion;
+				m_logWriter.write(FpgaUploaderLogRecordCode.FirmwareIncompatible, &firmwareVersion, sizeof(firmwareVersion));
+				stop();
+				m_onUpdateCompleted(false);
+				break;
+			} else if (params.m_version.m_firmwareVersion >= m_fileVersion.m_firmwareVersion) {
+				uint16_t firmwareVersion = params.m_version.m_firmwareVersion;
+				m_logWriter.write(FpgaUploaderLogRecordCode.FirmwareUpToDate, &firmwareVersion, sizeof(firmwareVersion));
+				stop();
+				m_onUpdateCompleted(true);
+				break;
+			}
 
-		if (isUpToDate) {
-			uint16_t firmwareVersion = params.m_version.m_firmwareVersion;
-			m_logWriter.write(FpgaUploaderLogRecordCode.FirmwareUpToDate, &firmwareVersion, sizeof(firmwareVersion));
-			stop();
-			m_onUpdateCompleted(true);
-		} else if (!try startUpload())
+		if (!try startUpload())
 			fail();
 
 		break;
