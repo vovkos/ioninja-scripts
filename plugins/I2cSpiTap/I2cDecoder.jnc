@@ -154,7 +154,7 @@ void I2cDecoder.decode(
 				m_addressState = AddressState.Idle;
 			}
 
-			bool ack = code & 1;
+			bool ack = !(code & 1); // ack codes are even
 			bool stop = code >= Code.DataLoAckStop;
 
 			m_data |= (c & 0x0f);
