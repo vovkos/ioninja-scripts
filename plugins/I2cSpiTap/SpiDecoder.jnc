@@ -103,10 +103,8 @@ void SpiDecoder.decode(
 			continue;
 
 		if (c == Code.BufferOverflow || (c & CodeFlags.CsChanged)) {
-			// flush first
-
-			size = mosi - (uchar_t*)m_buffer.m_p;
-			if (size) {
+			if (mosi > m_buffer.m_p) { // flush
+				size = mosi - (uchar_t*)m_buffer.m_p;
 				memmove(m_buffer.m_p + size, m_miso0, size);
 				m_logWriter.write(timestamp, log.StdRecordCode.TxRx, m_buffer.m_p, 2 * size);
 				mosi = m_buffer.m_p;
@@ -169,16 +167,34 @@ void SpiDecoder.decode(
 
 		switch (code) {
 		case Code.MosiDataHi:
-			if (m_state) // idle only
+			if (m_state) { // idle only
+				if (mosi > m_buffer.m_p) { // flush
+					size = mosi - (uchar_t*)m_buffer.m_p;
+					memmove(m_buffer.m_p + size, m_miso0, size);
+					m_logWriter.write(timestamp, log.StdRecordCode.TxRx, m_buffer.m_p, 2 * size);
+					mosi = m_buffer.m_p;
+					miso = m_miso0;
+				}
+
 				writeLogUnexpectedCode(timestamp, code, m_state);
+			}
 
 			m_mosi |= (c & 0x0f) << m_bitOffset;
 			m_state = State.MosiDataHi;
 			break;
 
 		case Code.MisoDataHi:
-			if (m_state != State.MosiDataHi)
+			if (m_state != State.MosiDataHi) {
+				if (mosi > m_buffer.m_p) { // flush
+					size = mosi - (uchar_t*)m_buffer.m_p;
+					memmove(m_buffer.m_p + size, m_miso0, size);
+					m_logWriter.write(timestamp, log.StdRecordCode.TxRx, m_buffer.m_p, 2 * size);
+					mosi = m_buffer.m_p;
+					miso = m_miso0;
+				}
+
 				writeLogUnexpectedCode(timestamp, code, m_state);
+			}
 
 			m_miso |= (c & 0x0f) << m_bitOffset;
 			m_bitOffset += 4;
@@ -186,16 +202,34 @@ void SpiDecoder.decode(
 			break;
 
 		case Code.MosiDataLo:
-			if (m_state != State.MisoDataHi)
+			if (m_state != State.MisoDataHi) {
+				if (mosi > m_buffer.m_p) { // flush
+					size = mosi - (uchar_t*)m_buffer.m_p;
+					memmove(m_buffer.m_p + size, m_miso0, size);
+					m_logWriter.write(timestamp, log.StdRecordCode.TxRx, m_buffer.m_p, 2 * size);
+					mosi = m_buffer.m_p;
+					miso = m_miso0;
+				}
+
 				writeLogUnexpectedCode(timestamp, code, m_state);
+			}
 
 			m_mosi |= (c & 0x0f) << m_bitOffset;
 			m_state = State.MosiDataLo;
 			break;
 
 		case Code.MisoDataLo:
-			if (m_state != State.MosiDataLo)
+			if (m_state != State.MosiDataLo) {
+				if (mosi > m_buffer.m_p) { // flush
+					size = mosi - (uchar_t*)m_buffer.m_p;
+					memmove(m_buffer.m_p + size, m_miso0, size);
+					m_logWriter.write(timestamp, log.StdRecordCode.TxRx, m_buffer.m_p, 2 * size);
+					mosi = m_buffer.m_p;
+					miso = m_miso0;
+				}
+
 				writeLogUnexpectedCode(timestamp, code, m_state);
+			}
 
 			m_miso |= (c & 0x0f) << m_bitOffset;
 			m_bitOffset += 4;
@@ -203,6 +237,14 @@ void SpiDecoder.decode(
 			break;
 
 		default:
+			if (mosi > m_buffer.m_p) { // flush
+				size = mosi - (uchar_t*)m_buffer.m_p;
+				memmove(m_buffer.m_p + size, m_miso0, size);
+				m_logWriter.write(timestamp, log.StdRecordCode.TxRx, m_buffer.m_p, 2 * size);
+				mosi = m_buffer.m_p;
+				miso = m_miso0;
+			}
+
 			writeLogUnexpectedCode(timestamp, code, m_state);
 			continue;
 		}
@@ -262,8 +304,8 @@ void SpiDecoder.decode(
 		miso = m_miso0;
 	}
 
-	size = mosi - (uchar_t*)m_buffer.m_p;
-	if (size) {
+	if (mosi > m_buffer.m_p) {
+		size = mosi - (uchar_t*)m_buffer.m_p;
 		memmove(m_buffer.m_p + size, m_miso0, size);
 		m_logWriter.write(timestamp, log.StdRecordCode.TxRx, m_buffer.m_p, 2 * size);
 	}
