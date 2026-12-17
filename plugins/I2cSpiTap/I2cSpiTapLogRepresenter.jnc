@@ -237,8 +237,13 @@ bool representI2cSpiTapLog(
 	case I2cSpiTapLogRecordCode.SpiCsChanged:
 		SpiCsChangedParams const* params = (SpiCsChangedParams const*)p;
 		string_t string = getSpiCsChangeString(params.m_cs, params.m_mask);
+		uint8_t offMask = params.m_cs & params.m_mask; // changed lines that went HIGH (off)
 
-		representation.m_lineAttr.m_iconIdx = log.StdLogIcon.Info;
+		representation.m_lineAttr.m_iconIdx =
+			offMask == (params.m_mask & 0x1f) ? log.StdLogIcon.Stop : // all changed lines went OFF
+			!offMask ? log.StdLogIcon.Play :                          // all changed lines went ON
+			log.StdLogIcon.Info;
+
 		representation.m_lineAttr.m_backColor = log.StdLogColor.Info;
 		representation.addHyperText(string);
 		break;
