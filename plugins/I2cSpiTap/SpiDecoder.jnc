@@ -38,7 +38,7 @@ protected:
 		MosiDataHi,
 		MisoDataHi,
 		MosiDataLo,
-		Resync, // after buffer overflow: drop nibbles until Code.MosiDataHi
+		Resync, // after buffer overflow: drop nibbles until a word boundary
 	}
 
 protected:
@@ -123,6 +123,10 @@ void SpiDecoder.decode(
 					m_logWriter.write(timestamp, I2cSpiTapLogRecordCode.IncompleteByte);
 
 				m_logWriter.write(timestamp, I2cSpiTapLogRecordCode.FpgaBufferOverflow);
+
+				if (m_dataBits > 8)
+					m_logWriter.write(timestamp, I2cSpiTapLogRecordCode.SpiWaitingForCs);
+
 				m_state = State.Resync;
 			} else {
 				if ((c & CodeFlags.IncompleteByte) || prevBitCount)
@@ -150,10 +154,11 @@ void SpiDecoder.decode(
 			continue;
 		}
 
-		// data
-
 		uchar_t code = (c & 0xf0) >> 4;
-		if (m_state == State.Resync) // ignore continuation bytes
+		if (m_state == State.Resync) { // ignore continuation bytes
+			if (m_dataBits > 8)
+				continue; // 12bit/16bit words can't be re-synced mid-transfer -- wait for CS
+
 			switch (code) {
 			case Code.MosiDataLo:
 			case Code.MisoDataHi:
@@ -164,6 +169,7 @@ void SpiDecoder.decode(
 				m_state = State.Idle;
 				break;
 			}
+		}
 
 		switch (code) {
 		case Code.MosiDataHi:

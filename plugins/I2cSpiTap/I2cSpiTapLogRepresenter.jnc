@@ -120,6 +120,12 @@ bool representI2cSpiTapLog(
 		representation.addHyperText("Hardware buffer overflow");
 		break;
 
+	case I2cSpiTapLogRecordCode.SpiWaitingForCs:
+		representation.m_lineAttr.m_iconIdx = log.StdLogIcon.Warning;
+		representation.m_lineAttr.m_backColor = log.StdLogColor.Warning;
+		representation.addHyperText("Waiting for CS to re-synchronize...");
+		break;
+
 	case I2cSpiTapLogRecordCode.CypressBufferCleared:
 		representation.m_lineAttr.m_iconIdx = log.StdLogIcon.Info;
 		representation.m_lineAttr.m_backColor = log.StdLogColor.Info;

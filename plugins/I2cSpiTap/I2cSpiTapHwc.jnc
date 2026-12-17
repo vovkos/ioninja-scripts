@@ -351,6 +351,10 @@ bool I2cSpiTapHwcUi.writeLog(
 		logWriter.write(I2cSpiTapLogRecordCode.SpiCsChanged, p, size);
 		break;
 
+	case io.HwcMsgCode.SpiTapWaitingForCs:
+		logWriter.write(I2cSpiTapLogRecordCode.SpiWaitingForCs);
+		break;
+
 	case io.HwcMsgCode.SpiTapTxRx: // MOSI block, then MISO block of the same size
 		if (!m_flipAction.m_isChecked) {
 			logWriter.write(log.StdRecordCode.TxRx, p, size);

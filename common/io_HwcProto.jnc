@@ -83,6 +83,7 @@ enum HwcMsgCode: uint8_t {
 	SpiTapStop           = 21,
 	SpiTapTxRx           = 22,
 	SpiTapCsChanged      = 76, // same layout as SpiCsChangedParams
+	SpiTapWaitingForCs   = 77,
 
 	// out
 

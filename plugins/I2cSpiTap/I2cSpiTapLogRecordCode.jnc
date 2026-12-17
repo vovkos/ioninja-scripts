@@ -32,6 +32,7 @@ enum I2cSpiTapLogRecordCode: uint64_t {
 	SpiStart                  = 0x01d487bb6423b816,
 	SpiStop                   = 0x01d487bb6423b817,
 	SpiCsChanged              = 0x01d487bb6423b81f,
+	SpiWaitingForCs           = 0x01d487bb6423b822,
 }
 
 enum I2cSpiTapLogPartCode: uint64_t {
