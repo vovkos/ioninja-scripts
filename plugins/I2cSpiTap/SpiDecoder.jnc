@@ -38,7 +38,7 @@ protected:
 		MosiDataHi,
 		MisoDataHi,
 		MosiDataLo,
-		Resync, // after buffer overflow: drop nibbles until a word boundary
+		Resync, // after buffer overflow or unexpected code: drop nibbles until a word boundary
 	}
 
 protected:
@@ -65,6 +65,12 @@ public:
 		uint64_t timestamp,
 		void const thin* p0,
 		size_t size
+	);
+
+protected:
+	static bool isExpectedCode(
+		uchar_t code,
+		State state
 	);
 }
 
@@ -155,94 +161,15 @@ void SpiDecoder.decode(
 		}
 
 		uchar_t code = (c & 0xf0) >> 4;
-		if (m_state == State.Resync) { // ignore continuation bytes
+		if (m_state == State.Resync) { // drop everything but a word boundary
 			if (m_dataBits > 8)
 				continue; // 12bit/16bit words can't be re-synced mid-transfer -- wait for CS
 
-			switch (code) {
-			case Code.MosiDataLo:
-			case Code.MisoDataHi:
-			case Code.MisoDataLo:
+			if (code != Code.MosiDataHi)
 				continue;
 
-			case Code.MosiDataHi:
-				m_state = State.Idle;
-				break;
-			}
-		}
-
-		switch (code) {
-		case Code.MosiDataHi:
-			if (m_state) { // idle only
-				if (mosi > m_buffer.m_p) { // flush
-					size = mosi - (uchar_t*)m_buffer.m_p;
-					memmove(m_buffer.m_p + size, m_miso0, size);
-					m_logWriter.write(timestamp, log.StdRecordCode.TxRx, m_buffer.m_p, 2 * size);
-					mosi = m_buffer.m_p;
-					miso = m_miso0;
-				}
-
-				writeLogUnexpectedCode(timestamp, code, m_state);
-			}
-
-			m_mosi |= (c & 0x0f) << m_bitOffset;
-			m_state = State.MosiDataHi;
-			break;
-
-		case Code.MisoDataHi:
-			if (m_state != State.MosiDataHi) {
-				if (mosi > m_buffer.m_p) { // flush
-					size = mosi - (uchar_t*)m_buffer.m_p;
-					memmove(m_buffer.m_p + size, m_miso0, size);
-					m_logWriter.write(timestamp, log.StdRecordCode.TxRx, m_buffer.m_p, 2 * size);
-					mosi = m_buffer.m_p;
-					miso = m_miso0;
-				}
-
-				writeLogUnexpectedCode(timestamp, code, m_state);
-			}
-
-			m_miso |= (c & 0x0f) << m_bitOffset;
-			m_bitOffset += 4;
-			m_state = State.MisoDataHi;
-			break;
-
-		case Code.MosiDataLo:
-			if (m_state != State.MisoDataHi) {
-				if (mosi > m_buffer.m_p) { // flush
-					size = mosi - (uchar_t*)m_buffer.m_p;
-					memmove(m_buffer.m_p + size, m_miso0, size);
-					m_logWriter.write(timestamp, log.StdRecordCode.TxRx, m_buffer.m_p, 2 * size);
-					mosi = m_buffer.m_p;
-					miso = m_miso0;
-				}
-
-				writeLogUnexpectedCode(timestamp, code, m_state);
-			}
-
-			m_mosi |= (c & 0x0f) << m_bitOffset;
-			m_state = State.MosiDataLo;
-			break;
-
-		case Code.MisoDataLo:
-			if (m_state != State.MosiDataLo) {
-				if (mosi > m_buffer.m_p) { // flush
-					size = mosi - (uchar_t*)m_buffer.m_p;
-					memmove(m_buffer.m_p + size, m_miso0, size);
-					m_logWriter.write(timestamp, log.StdRecordCode.TxRx, m_buffer.m_p, 2 * size);
-					mosi = m_buffer.m_p;
-					miso = m_miso0;
-				}
-
-				writeLogUnexpectedCode(timestamp, code, m_state);
-			}
-
-			m_miso |= (c & 0x0f) << m_bitOffset;
-			m_bitOffset += 4;
 			m_state = State.Idle;
-			break;
-
-		default:
+		} else if (!isExpectedCode(code, m_state)) {
 			if (mosi > m_buffer.m_p) { // flush
 				size = mosi - (uchar_t*)m_buffer.m_p;
 				memmove(m_buffer.m_p + size, m_miso0, size);
@@ -252,7 +179,44 @@ void SpiDecoder.decode(
 			}
 
 			writeLogUnexpectedCode(timestamp, code, m_state);
-			continue;
+
+			if (m_dataBits > 8)
+				m_logWriter.write(timestamp, I2cSpiTapLogRecordCode.SpiWaitingForCs);
+
+			m_bitOffset = 0;
+			m_mosi = 0;
+			m_miso = 0;
+
+			if (m_dataBits > 8 || code != Code.MosiDataHi) {
+				m_state = State.Resync;
+				continue;
+			}
+
+			m_state = State.Idle; // Code.MosiDataHi is a word boundary -- start a new word right here
+		}
+
+		switch (code) {
+		case Code.MosiDataHi:
+			m_mosi |= (c & 0x0f) << m_bitOffset;
+			m_state = State.MosiDataHi;
+			break;
+
+		case Code.MisoDataHi:
+			m_miso |= (c & 0x0f) << m_bitOffset;
+			m_bitOffset += 4;
+			m_state = State.MisoDataHi;
+			break;
+
+		case Code.MosiDataLo:
+			m_mosi |= (c & 0x0f) << m_bitOffset;
+			m_state = State.MosiDataLo;
+			break;
+
+		case Code.MisoDataLo:
+			m_miso |= (c & 0x0f) << m_bitOffset;
+			m_bitOffset += 4;
+			m_state = State.Idle;
+			break;
 		}
 
 		if (m_bitOffset < m_dataBits)
@@ -314,6 +278,28 @@ void SpiDecoder.decode(
 		size = mosi - (uchar_t*)m_buffer.m_p;
 		memmove(m_buffer.m_p + size, m_miso0, size);
 		m_logWriter.write(timestamp, log.StdRecordCode.TxRx, m_buffer.m_p, 2 * size);
+	}
+}
+
+bool SpiDecoder.isExpectedCode(
+	uchar_t code,
+	State state
+) {
+	switch (code) {
+	case Code.MosiDataHi:
+		return state == State.Idle;
+
+	case Code.MisoDataHi:
+		return state == State.MosiDataHi;
+
+	case Code.MosiDataLo:
+		return state == State.MisoDataHi;
+
+	case Code.MisoDataLo:
+		return state == State.MosiDataLo;
+
+	default:
+		return false;
 	}
 }
 

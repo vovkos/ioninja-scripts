@@ -28,7 +28,7 @@ protected:
 		Idle,
 		Transaction,
 		DataHi,
-		Resync, // after buffer overflow: drop low nibbles until start/high nibble/stop
+		Resync, // after buffer overflow or unexpected code: drop codes until start/high nibble/stop
 	}
 
 	enum AddressState {
@@ -61,6 +61,11 @@ protected:
 	static bool isAddress10Bit(uchar_t c) {
 		return (c & 0xf8) == 0xf0;
 	}
+
+	static bool isExpectedCode(
+		uchar_t code,
+		State state
+	);
 }
 
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
@@ -115,21 +120,29 @@ void I2cDecoder.decode(
 		}
 
 		uchar_t code = (c & 0xf0) >> 4;
-		if (m_state == State.Resync) // ignore continuation bytes
+		if (m_state == State.Resync) { // drop everything but start/high nibble/stop
 			switch (code) {
-			case Code.DataLoAck:
-			case Code.DataLoNack:
-			case Code.DataLoAckStop:
-			case Code.DataLoNackStop:
-				continue;
-
 			case Code.Start:
 			case Code.StartDataHi:
 			case Code.DataHi:
 			case Code.Stop:
 				m_state = State.Transaction;
 				break;
+
+			default:
+				continue;
 			}
+		} else if (!isExpectedCode(code, m_state)) {
+			if (data > m_buffer.m_p) { // flush
+				m_logWriter.write(timestamp, recordCodeTable[m_isRead][m_ack], m_buffer.m_p, data - (uchar_t*)m_buffer.m_p);
+				data = m_buffer.m_p;
+			}
+
+			writeLogUnexpectedCode(timestamp, code, m_state);
+			m_addressState = AddressState.Idle;
+			m_state = State.Resync;
+			continue;
+		}
 
 		switch (code) {
 		case Code.Start:
@@ -170,16 +183,6 @@ void I2cDecoder.decode(
 		case Code.DataLoNack:
 		case Code.DataLoAckStop:
 		case Code.DataLoNackStop:
-			if (m_state != State.DataHi) {
-				if (data > m_buffer.m_p) { // flush
-					m_logWriter.write(timestamp, recordCodeTable[m_isRead][m_ack], m_buffer.m_p, data - (uchar_t*)m_buffer.m_p);
-					data = m_buffer.m_p;
-				}
-
-				writeLogUnexpectedCode(timestamp, code, m_state);
-				m_addressState = AddressState.Idle;
-			}
-
 			bool ack = !(code & 1); // ack codes are even
 			bool stop = code >= Code.DataLoAckStop;
 
@@ -256,19 +259,33 @@ void I2cDecoder.decode(
 
 			m_state = State.Idle;
 			break;
-
-		default:
-			if (data > m_buffer.m_p) { // flush
-				m_logWriter.write(timestamp, recordCodeTable[m_isRead][m_ack], m_buffer.m_p, data - (uchar_t*)m_buffer.m_p);
-				data = m_buffer.m_p;
-			}
-
-			writeLogUnexpectedCode(timestamp, code, m_state);
 		}
 	}
 
 	if (data > m_buffer.m_p) // flush
 		m_logWriter.write(timestamp, recordCodeTable[m_isRead][m_ack], m_buffer.m_p, data - (uchar_t*)m_buffer.m_p);
+}
+
+bool I2cDecoder.isExpectedCode(
+	uchar_t code,
+	State state
+) {
+	switch (code) {
+	case Code.Start:
+	case Code.StartDataHi:
+	case Code.DataHi:
+	case Code.Stop:
+		return true;
+
+	case Code.DataLoAck:
+	case Code.DataLoNack:
+	case Code.DataLoAckStop:
+	case Code.DataLoNackStop:
+		return state == State.DataHi;
+
+	default:
+		return false;
+	}
 }
 
 //..............................................................................
