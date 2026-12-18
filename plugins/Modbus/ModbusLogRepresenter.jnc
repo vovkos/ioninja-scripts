@@ -5,6 +5,7 @@
 
 import "log_Representation.jnc"
 import "log_RepresentDynamicLayout.jnc"
+import "log_Writer.jnc"
 import "io_Modbus.jnc"
 
 //..............................................................................
@@ -49,6 +50,30 @@ bool representModbusLog(
 		} else
 			log.representDynamicLayout(representation, builder.m_sectionGroup, p, layout.m_size, foldFlags);
 
+		break;
+
+	default:
+		return false;
+	}
+
+	return true;
+}
+
+bool detailizeModbusLog(
+	log.Writer* writer,
+	uint64_t timestamp,
+	uint64_t recordCode,
+	void const* p,
+	size_t size
+) {
+	switch (recordCode) {
+	case ModbusLogRecordCode.Packet_rtu_master:
+	case ModbusLogRecordCode.Packet_rtu_slave:
+	case ModbusLogRecordCode.Packet_ascii_master:
+	case ModbusLogRecordCode.Packet_ascii_slave:
+	case ModbusLogRecordCode.Packet_tcp_master:
+	case ModbusLogRecordCode.Packet_tcp_slave:
+		writer.write(timestamp, recordCode, p, size);
 		break;
 
 	default:

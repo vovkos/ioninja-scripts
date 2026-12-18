@@ -293,13 +293,13 @@ void MdnsBrowser.processReply(
 	void const* p,
 	size_t size
 ) {
-	io.MdnsRecordCollector* collector = new io.MdnsRecordCollector;
+	io.DnsRecordCollector* collector = new io.DnsRecordCollector;
 	io.collectMdnsRecords(collector, p, size); // a malformed tail is ignored
 
 	std.Array const* recordArray = collector.m_recordArray;
 	for (size_t i = 0; i < recordArray.m_count; i++) {
-		io.MdnsRecord const* ptr = recordArray.m_p[i];
-		if (ptr.m_section == io.MdnsRecordSection.Question || ptr.m_type != io.DnsType.PTR)
+		io.DnsRecord const* ptr = recordArray.m_p[i];
+		if (ptr.m_section == io.DnsRecordSection.Question || ptr.m_type != io.DnsType.PTR)
 			continue;
 
 		string_t serviceName = m_queryNameMap[ptr.m_name];
@@ -313,8 +313,8 @@ void MdnsBrowser.processReply(
 		service.m_socketIndex = socketIndex;
 
 		for (size_t j = 0; j < recordArray.m_count; j++) {
-			io.MdnsRecord const* record = recordArray.m_p[j];
-			if (record.m_section == io.MdnsRecordSection.Question ||
+			io.DnsRecord const* record = recordArray.m_p[j];
+			if (record.m_section == io.DnsRecordSection.Question ||
 				stricmp(record.m_name, service.m_instanceName) != 0)
 				continue;
 

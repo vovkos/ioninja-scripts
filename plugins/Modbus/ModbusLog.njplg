@@ -11,7 +11,9 @@ guid        = 5144b05f-e687-45ca-81bb-6c5f7880a2f3
 icon        = images/modbus.png
 small-icon  = images/modbus-16x16.png
 
-log-representer-func = representModbusLog
+log-representer-func  = representModbusLog
+log-detailizer-func   = detailizeModbusLog
+log-detail-fold-flags = 0x7f  # details expanded by default
 
 [scripts]
 

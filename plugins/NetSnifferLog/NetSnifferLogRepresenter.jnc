@@ -7,6 +7,7 @@ import "io_pcap.jncx"
 import "log_Representation.jnc"
 import "log_Writer.jnc"
 import "log_RepresentStruct.jnc"
+import "log_RepresentDynamicLayout.jnc"
 import "std_Array.jnc"
 import "Protocols.jnc"
 
@@ -140,27 +141,30 @@ void representPacketDetails(
 	p += sizeof(io.PcapLinkType);
 	size -= sizeof(io.PcapLinkType);
 
-	std.Array protoRangeArray;
+	PacketLayoutFunc thin* layoutFunc;
 
 	switch (linkType) {
 	case io.PcapLinkType.Loopback:
-		representLoopbackDetails(representation, protoRangeArray, p, size, 0, foldFlags);
+		layoutFunc = layoutLoopback;
 		break;
 
 	case io.PcapLinkType.Ethernet:
-		representEthernetDetails(representation, protoRangeArray, p, size, 0, foldFlags);
+		layoutFunc = layoutEthernet;
 		break;
 
 	case io.PcapLinkType.Raw:
-		representRawDetails(representation, protoRangeArray, p, size, 0, foldFlags);
+		layoutFunc = layoutRawIp;
 		break;
 
 	default:
 		representUnsupportedLinkType(representation, linkType);
+		representation.addBreak();
+		representation.m_lineAttr.m_backColor = ui.ColorFlags.Undefined;
+		representation.addBin(log.DynamicLayoutBinPartCode.Raw, p, size);
+		return;
 	}
 
-	representation.addBreak();
-	representRawPacketData(representation, protoRangeArray, p, size);
+	representPacketLayout(representation, layoutFunc, p, size, foldFlags);
 }
 
 void representUnsupportedLinkType(
@@ -172,61 +176,45 @@ void representUnsupportedLinkType(
 	representation.addHyperText($"Unsupported link type: \e[34m%1"(typeof(io.PcapLinkType).getValueString(&linkType)));
 }
 
-void representRawPacketData(
+// lays out a packet and represents the layout (followed by the hex dump of the whole packet);
+// on a malformed packet, represents what was laid out before the error
+
+void representPacketLayout(
 	log.Representation* representation,
-	std.Array const* protoRangeArray,
-	void const* p,
-	size_t size
-) {
-	representation.m_lineAttr.m_textColor = ui.StdColor.Black;
-	representation.m_lineAttr.m_backColor = ui.ColorFlags.Undefined;
-	representation.addBin(NetSnifferLogPartCode.RawPacket, p, size);
-
-	ui.TextAttr attr;
-	attr.m_backColor = ui.ColorFlags.Undefined;
-	attr.m_textColor = ui.ColorFlags.Undefined;
-
-	size_t protoCount = protoRangeArray.m_count;
-	for (size_t i = 0; i < protoCount; i++) {
-		ProtoRange range = protoRangeArray[i];
-		attr.m_backColor = range.m_color;
-		representation.retroColorize(range.m_offset - size, range.m_size, attr);
-	}
-}
-
-void representPayload(
-	log.Representation* representation,
-	std.Array* protoRangeArray,
-	string_t name,
+	PacketLayoutFunc* layoutFunc,
 	void const* p,
 	size_t size,
-	size_t baseOffset,
-	uint_t foldFlags,
-	uint_t payloadFoldFlag,
-	uint_t color
+	uint_t foldFlags
 ) {
-	representation.m_lineAttr.m_backColor = color;
+	jnc.DynamicLayoutSectionBuilder builder;
+	jnc.DynamicLayout layout(builder, p, size);
+	bool result = tryLayoutPacket(layout, layoutFunc);
 
-	ProtoRange range = { baseOffset, size, color };
-	protoRangeArray.append(range);
-
-	if (foldFlags & payloadFoldFlag) {
+	if (!result) {
+		log.LineAttr prevAttr = representation.m_lineAttr;
+		representation.m_lineAttr.m_backColor = log.StdLogColor.Warning;
+		representation.m_lineAttr.m_iconIdx = log.StdLogIcon.Warning;
 		representation.addHyperText(
-			$"[\e^-%1\e[34m-\e[m] \e[1m%2\e[m Payload"(
-			payloadFoldFlag,
-			name
-		));
-
-		representation.m_lineAttr.m_backColor = color;
-		representation.addBin(p, size);
-	} else {
-		representation.addHyperText(
-			$"[\e^+%1\e[34m+\e[m] \e[1m%2\e[m Payload (%3 bytes)"(
-			payloadFoldFlag,
-			name,
-			size
-		));
+			layout.m_size > layout.m_bufferSize ? // a header doesn't fit
+				$"Incomplete packet: \e[34m%1\e[m of \e[34m%2\e[m bytes"(layout.m_bufferSize, layout.m_size) :
+				$"Malformed packet: \e[34m%1"(std.getLastError().m_description)
+		);
+		representation.m_lineAttr = prevAttr;
 	}
+
+	log.representDynamicLayout(representation, builder.m_sectionGroup, p, size, foldFlags);
+}
+
+bool tryLayoutPacket(
+	jnc.DynamicLayout* layout,
+	PacketLayoutFunc* layoutFunc
+) {
+	layoutFunc(layout, layout.m_bufferSize);
+	return true;
+
+catch:
+	layout.closeAllGroups();
+	return false;
 }
 
 void representPayloadPreview(

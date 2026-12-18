@@ -1,16 +1,185 @@
 //..............................................................................
 //
-// Ethernet packet template coroutines
+// Network protocol stack layouts (Ethernet, loopback, raw IP) -- shared by the
+// packet templates and the sniffer logs
 //
 
+import "io_Loopback.jnc"
 import "io_Ethernet.jnc"
+import "io_Llc.jnc"
 import "io_Arp.jnc"
 import "io_Ip.jnc"
 import "io_Ip6.jnc"
 import "io_Icmp.jnc"
 import "io_Icmp6.jnc"
+import "io_Igmp.jnc"
 import "io_Tcp.jnc"
 import "io_Udp.jnc"
+import "io_Dns.jnc"
+import "io_Dhcp.jnc"
+import "ui_Color.jnc"
+
+//..............................................................................
+
+bitflag enum ProtoFoldFlag: uint8_t {
+	MetaLayer      = 0x01,
+	LinkLayer      = 0x02,
+	NetworkLayer   = 0x04,
+	TransportLayer = 0x08,
+	AppLayer       = 0x10,
+	Payload        = 0x20,
+	Options        = 0x40,
+}
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+enum ProtoColor {
+	MetaLayer      = ui.StdColor.PastelGreen,
+	LinkLayer      = ui.StdColor.PastelBlue,
+	NetworkLayer   = ui.StdColor.PastelPurple,
+	TransportLayer = ui.StdColor.PastelRed,
+	AppLayer       = ui.StdColor.PastelOrange,
+	Payload        = ui.StdColor.PastelYellow,
+	Options        = ui.StdColor.PastelCyan,
+}
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+// dynamic layout attributes of protocol layers
+
+[
+	displayNameAttr = "\e[1m",
+	backColor = ProtoColor.MetaLayer,
+	foldFlag = ProtoFoldFlag.MetaLayer
+]
+static void MetaLayerAttr;
+
+[
+	displayNameAttr = "\e[1m",
+	backColor = ProtoColor.LinkLayer,
+	foldFlag = ProtoFoldFlag.LinkLayer,
+	digestFunc = getProtoDigest
+]
+static void LinkLayerAttr;
+
+[
+	displayNameAttr = "\e[1m",
+	backColor = ProtoColor.NetworkLayer,
+	foldFlag = ProtoFoldFlag.NetworkLayer,
+	digestFunc = getProtoDigest
+]
+static void NetworkLayerAttr;
+
+[
+	displayNameAttr = "\e[1m",
+	backColor = ProtoColor.TransportLayer,
+	foldFlag = ProtoFoldFlag.TransportLayer,
+	digestFunc = getProtoDigest
+]
+static void TransportLayerAttr;
+
+[
+	displayNameAttr = "\e[1m",
+	backColor = ProtoColor.AppLayer,
+	foldFlag = ProtoFoldFlag.AppLayer,
+	digestFunc = getProtoDigest
+]
+static void AppLayerAttr;
+
+[
+	displayNameAttr = "\e[1m",
+	backColor = ProtoColor.Payload,
+	foldFlag = ProtoFoldFlag.Payload,
+	digestFunc = getSizeDigest
+]
+static void PayloadAttr;
+
+[
+	displayNameAttr = "\e[1m",
+	backColor = ProtoColor.Options,
+	foldFlag = ProtoFoldFlag.Options,
+	digestFunc = getSizeDigest
+]
+static void OptionsAttr;
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+typedef string_t ProtoFormatDigestFunc(void const* p);
+
+// digestFunc of protocol headers (the formatDigestFunc of the header struct)
+
+string_t getProtoDigest(
+	void const* p,
+	size_t size,
+	jnc.ModuleItemDecl* decl
+) {
+	ProtoFormatDigestFunc thin* formatDigestFunc = decl.findAttributeValue("formatDigestFunc");
+	return formatDigestFunc ? formatDigestFunc(p) : null;
+}
+
+string_t getSizeDigest(
+	void const* p,
+	size_t size,
+	jnc.ModuleItemDecl* decl
+) {
+	return $"%1 bytes"(size);
+}
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+// a protocol layer gets the size of its PDU (-1 if unbounded, i.e., the rest of the
+// buffer); headers are laid out regardless (so packet templates grow to fit them),
+// while variable-size tails are clamped to what is left of the PDU
+
+void const* getLayoutPos(jnc.DynamicLayout* layout) {
+	return layout.m_p + layout.m_size;
+}
+
+size_t getPduEnd(
+	jnc.DynamicLayout* layout,
+	size_t size
+) {
+	size_t limit = layout.m_bufferSize - layout.m_size;
+	return layout.m_size + (size < limit ? size : limit);
+}
+
+size_t getTailSize(
+	jnc.DynamicLayout* layout,
+	size_t end
+) {
+	return end > layout.m_size ? end - layout.m_size : 0;
+}
+
+size_t getClampedSize(
+	jnc.DynamicLayout* layout,
+	size_t size,
+	size_t end
+) {
+	size_t limit = getTailSize(layout, end);
+	return size < limit ? size : limit;
+}
+
+// lays out protocol data as a binary block (payload, or an unparsed tail)
+
+void layoutProtoData(
+	jnc.DynamicLayout* layout,
+	string_t name,
+	uint_t color,
+	size_t size
+) {
+	if (!size)
+		return;
+
+	dylayout (layout) {
+		[
+			@PayloadAttr,
+			displayName = name,
+			backColor = color,
+			binary
+		]
+		dyfield char data[size];
+	}
+}
 
 //..............................................................................
 
@@ -146,134 +315,618 @@ protected:
 	displayName = "Ethernet II"
 ]
 void layoutEthernetFrame(jnc.DynamicLayout* layout) {
+	layoutEthernetII(layout, -1);
+}
+
+// Ethernet II or IEEE 802.3 (by the type/length field)
+
+void layoutEthernet(
+	jnc.DynamicLayout* layout,
+	size_t size
+) {
+	bool isIeee8023 =
+		layout.m_bufferSize - layout.m_size >= sizeof(io.EthernetHdr) &&
+		((io.EthernetHdr const*)getLayoutPos(layout)).m_type <= io.EthernetType.Ieee8023;
+
+	if (isIeee8023)
+		layoutIeee8023(layout, size);
+	else
+		layoutEthernetII(layout, size);
+}
+
+void layoutEthernetII(
+	jnc.DynamicLayout* layout,
+	size_t size
+) {
+	size_t end = getPduEnd(layout, size);
+	io.EthernetType type;
+
 	dylayout (layout) {
-		[
-			@io.EthernetHdr,
-			backColor = ui.StdColor.PastelBlue
-		]
+		[ @io.EthernetHdr, @LinkLayerAttr ]
 		dyfield io.EthernetHdr ethernetHdr;
 
-		io.IpProtocol ipProtocol;
+		type = ethernetHdr.m_type;
+	}
 
-		[
-			backColor = ui.StdColor.PastelPurple,
-			ungroup
-		]
-		dyfield {
-			switch (ethernetHdr.m_type) {
-			case io.EthernetType.Arp:
-				[ @io.ArpHdr ]
-				dyfield io.ArpHdr arpHdr;
-				break;
+	size_t payloadSize = getTailSize(layout, end);
 
-			case io.EthernetType.Ip:
-				[ @io.IpHdr ]
-				dyfield {
-					[ ungroup ]
-					dyfield io.IpHdr ipHdr;
-					[ ungroup ]
-					dyfield IpActions actions;
+	switch (type) {
+	case io.EthernetType.Ip:
+		layoutIp(layout, payloadSize);
+		break;
 
-					size_t headerLength = ipHdr.m_headerLength * sizeof(uint32_t);
-					if (headerLength > sizeof(io.IpHdr))
-						[
-							displayName = "IP options",
-							backColor = ui.StdColor.PastelCyan,
-							binary
-						]
-						dyfield char options[headerLength - sizeof(io.IpHdr)];
+	case io.EthernetType.Ip6:
+		layoutIp6(layout, payloadSize);
+		break;
 
-					ipProtocol = ipHdr.m_protocol;
-				}
-				break;
+	case io.EthernetType.Arp:
+		layoutArp(layout, payloadSize);
+		break;
 
-			case io.EthernetType.Ip6:
-				[ @io.Ip6Hdr ]
-				dyfield {
-					[ ungroup ]
-					dyfield io.Ip6Hdr ip6Hdr;
-					[ ungroup ]
-					dyfield Ip6Actions actions;
+	default:
+		layoutProtoData(layout, "ETHERNET payload", ProtoColor.Payload, payloadSize);
+	}
 
-					ipProtocol = ip6Hdr.m_nextHeader;
-				}
-				break;
-			}
-		}
+	layoutProtoData(layout, "ETHERNET trailer", ProtoColor.LinkLayer, getTailSize(layout, end));
+}
 
-		[
-			backColor = ui.StdColor.PastelRed,
-			ungroup
-		]
-		dyfield {
-			switch (ipProtocol) {
-			case io.IpProtocol.Icmp:
-				[ @io.IcmpHdr ]
-				dyfield {
-					[ ungroup ]
-					dyfield io.IcmpHdr icmpHdr;
-					[ ungroup ]
-					dyfield IcmpActions actions;
-				}
-				break;
+void layoutIeee8023(
+	jnc.DynamicLayout* layout,
+	size_t size
+) {
+	size_t end = getPduEnd(layout, size);
+	size_t length;
 
-			case io.IpProtocol.Icmp6:
-				[ @io.Icmp6Hdr ]
-				dyfield io.Icmp6Hdr icmp6Hdr;
-				break;
+	dylayout (layout) {
+		[ @io.EthernetHdr_ieee8023, @LinkLayerAttr ]
+		dyfield io.EthernetHdr_ieee8023 ieee8023Hdr;
 
-			case io.IpProtocol.Tcp:
-				[ @io.TcpHdr ]
-				dyfield {
-					[ ungroup ]
-					dyfield io.TcpHdr tcpHdr;
-					[ ungroup ]
-					dyfield TcpActions actions;
+		length = ieee8023Hdr.m_length;
+	}
 
-					size_t dataOffset = tcpHdr.m_dataOffset * sizeof(uint32_t);
-					if (dataOffset > sizeof(io.TcpHdr))
-						[
-							displayName = "TCP options",
-							backColor = ui.StdColor.PastelCyan,
-							binary
-						]
-						dyfield char options[dataOffset - sizeof(io.TcpHdr)];
+	layoutLlc(layout, getClampedSize(layout, length, end));
+	layoutProtoData(layout, "ETHERNET trailer", ProtoColor.LinkLayer, getTailSize(layout, end));
+}
 
-					size_t size = dynamic sizeof(&tcpHdr);
-					if (size > dataOffset)
-						[
-							displayName = "TCP payload",
-							backColor = ui.StdColor.PastelYellow,
-							binary
-						]
-						dyfield char payload[size - dataOffset];
-				}
+void layoutLlc(
+	jnc.DynamicLayout* layout,
+	size_t size
+) {
+	size_t end = getPduEnd(layout, size);
+	bool isLlc16 =
+		layout.m_bufferSize - layout.m_size >= sizeof(io.LlcHdr) &&
+		(((io.LlcHdr const*)getLayoutPos(layout)).m_control & 0x80);
 
-				break;
+	dylayout (layout) {
+		if (isLlc16)
+			[ @io.LlcHdr16, @NetworkLayerAttr ]
+			dyfield io.LlcHdr16 llcHdr16;
+		else
+			[ @io.LlcHdr, @NetworkLayerAttr ]
+			dyfield io.LlcHdr llcHdr;
+	}
 
-			case io.IpProtocol.Udp:
-				[ @io.UdpHdr ]
-				dyfield {
-					[ ungroup ]
-					dyfield io.UdpHdr udpHdr;
-					[ ungroup ]
-					dyfield UdpActions actions;
+	layoutProtoData(layout, "LLC payload", ProtoColor.Payload, getTailSize(layout, end));
+}
 
-					if (udpHdr.m_length > sizeof(io.UdpHdr))
-						[
-							displayName = "UDP payload",
-							backColor = ui.StdColor.PastelYellow,
-							binary
-						]
-						dyfield char payload[udpHdr.m_length - sizeof(io.UdpHdr)];
-				}
-				break;
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+void layoutLoopback(
+	jnc.DynamicLayout* layout,
+	size_t size
+) {
+	size_t end = getPduEnd(layout, size);
+	io.LoopbackProtocolFamily family;
+
+	dylayout (layout) {
+		[ @io.LoopbackHdr, @LinkLayerAttr ]
+		dyfield io.LoopbackHdr loopbackHdr;
+
+		family = loopbackHdr.m_protocolFamily;
+	}
+
+	size_t payloadSize = getTailSize(layout, end);
+
+	switch (family) {
+	case io.LoopbackProtocolFamily.Ip:
+		layoutIp(layout, payloadSize);
+		break;
+
+	case io.LoopbackProtocolFamily.Ip6:
+		layoutIp6(layout, payloadSize);
+		break;
+
+	default:
+		layoutProtoData(layout, "LOOPBACK payload", ProtoColor.Payload, payloadSize);
+	}
+
+	layoutProtoData(layout, "LOOPBACK trailer", ProtoColor.LinkLayer, getTailSize(layout, end));
+}
+
+// IPv4 or IPv6 (by the version field)
+
+void layoutRawIp(
+	jnc.DynamicLayout* layout,
+	size_t size
+) {
+	size_t end = getPduEnd(layout, size);
+	size_t payloadSize = getTailSize(layout, end);
+	uint_t version = payloadSize ? *(uint8_t const*)getLayoutPos(layout) >> 4 : 0;
+
+	switch (version) {
+	case 4:
+		layoutIp(layout, payloadSize);
+		break;
+
+	case 6:
+		layoutIp6(layout, payloadSize);
+		break;
+
+	default:
+		layoutProtoData(layout, "RAW payload", ProtoColor.Payload, payloadSize);
+	}
+
+	layoutProtoData(layout, "RAW trailer", ProtoColor.LinkLayer, getTailSize(layout, end));
+}
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+void layoutArp(
+	jnc.DynamicLayout* layout,
+	size_t size
+) {
+	dylayout (layout) {
+		[ @io.ArpHdr, @NetworkLayerAttr ]
+		dyfield arp {
+			[ ungroup ]
+			dyfield io.ArpHdr arpHdr;
+
+			for (size_t i = 0; i < 2; i++) {
+				string_t prefix = i ? "Target" : "Sender";
+				layoutArpHardwareAddress(layout, arpHdr, $"%1 hardware address"(prefix));
+				layoutArpProtocolAddress(layout, arpHdr, $"%1 protocol address"(prefix));
 			}
 		}
 	}
 }
 
+void layoutArpHardwareAddress(
+	jnc.DynamicLayout* layout,
+	io.ArpHdr const* hdr,
+	string_t name
+) {
+	size_t length = hdr.m_hardwareLength;
+	if (!length)
+		return;
+
+	dylayout (layout) {
+		if (hdr.m_hardwareType == io.ArpHardwareType.Ethernet && length == sizeof(io.EthernetAddress))
+			[
+				displayName = name,
+				stringify
+			]
+			dyfield io.EthernetAddress address;
+		else
+			[
+				displayName = name,
+				binary
+			]
+			dyfield char address[length];
+	}
+}
+
+void layoutArpProtocolAddress(
+	jnc.DynamicLayout* layout,
+	io.ArpHdr const* hdr,
+	string_t name
+) {
+	size_t length = hdr.m_protocolLength;
+	if (!length)
+		return;
+
+	dylayout (layout) {
+		if (hdr.m_protocolType == io.EthernetType.Ip && length == sizeof(io.Address_ip4))
+			[
+				displayName = name,
+				stringify
+			]
+			dyfield io.Address_ip4 address;
+		else if (hdr.m_protocolType == io.EthernetType.Ip6 && length == sizeof(io.Address_ip6))
+			[
+				displayName = name,
+				stringify
+			]
+			dyfield io.Address_ip6 address;
+		else
+			[
+				displayName = name,
+				binary
+			]
+			dyfield char address[length];
+	}
+}
+
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+void layoutIp(
+	jnc.DynamicLayout* layout,
+	size_t size
+) {
+	size_t end = getPduEnd(layout, size);
+	io.IpProtocol protocol;
+	bool isFragmented;
+	size_t payloadSize;
+
+	dylayout (layout) {
+		[ @io.IpHdr, @NetworkLayerAttr ]
+		dyfield ip {
+			[ ungroup ]
+			dyfield io.IpHdr ipHdr;
+
+			[ ungroup ]
+			dyfield IpActions actions;
+
+			size_t headerLength = ipHdr.m_headerLength * sizeof(uint32_t);
+			if (headerLength > sizeof(io.IpHdr))
+				layoutIpOptions(layout, headerLength - sizeof(io.IpHdr));
+
+			protocol = ipHdr.m_protocol;
+			isFragmented = (ipHdr.m_flags & io.IpFlags.Mf) || ipHdr.m_fragmentOffset;
+			payloadSize = ipHdr.m_totalLength > headerLength ? ipHdr.m_totalLength - headerLength : 0;
+		}
+	}
+
+	payloadSize = getClampedSize(layout, payloadSize, end);
+
+	if (isFragmented) {
+		layoutProtoData(layout, "IP payload [FRAGMENTED]", ProtoColor.Payload, payloadSize);
+		return;
+	}
+
+	size_t payloadEnd = layout.m_size + payloadSize;
+
+	switch (protocol) {
+	case io.IpProtocol.Icmp:
+		layoutIcmp(layout, payloadSize);
+		break;
+
+	case io.IpProtocol.Igmp:
+		layoutIgmp(layout, payloadSize);
+		break;
+
+	case io.IpProtocol.Tcp:
+		layoutTcp(layout, payloadSize);
+		break;
+
+	case io.IpProtocol.Udp:
+		layoutUdp(layout, payloadSize);
+		break;
+
+	default:
+		layoutProtoData(layout, "IP payload", ProtoColor.Payload, payloadSize);
+	}
+
+	layoutProtoData(layout, "IP payload", ProtoColor.Payload, getTailSize(layout, payloadEnd)); // unparsed
+}
+
+void layoutIpOptions(
+	jnc.DynamicLayout* layout,
+	size_t size
+) {
+	dylayout (layout) {
+		[
+			@OptionsAttr,
+			displayName = "IP options"
+		]
+		dyfield options {
+			if (layout.m_bufferSize - layout.m_size < size) // underflows (packet templates grow to fit)
+				[
+					displayName = "Data",
+					binary
+				]
+				dyfield char data[size];
+			else {
+				void const* p = getLayoutPos(layout);
+				void const* end = p + size;
+
+				while (p < end) {
+					io.IpOptionType type = *(io.IpOptionType const*)p;
+					if (type == io.IpOptionType.Eool || type == io.IpOptionType.Nop) {
+						[ displayName = "Option" ]
+						dyfield io.IpOptionType option;
+
+						p++;
+						continue;
+					}
+
+					size_t length = end - p >= 2 ? *(uint8_t const*)(p + 1) : 0;
+					if (length < 2 || length > end - p) {
+						[
+							displayName = "[MALFORMED]",
+							binary
+						]
+						dyfield char malformed[end - p];
+
+						break;
+					}
+
+					[ displayName = "Option" ]
+					dyfield option {
+						[ displayName = "Type" ]
+						dyfield io.IpOptionType optionType;
+
+						[ displayName = "Length" ]
+						dyfield uint8_t optionLength;
+
+						if (length > 2)
+							[
+								displayName = "Data",
+								binary
+							]
+							dyfield char data[length - 2];
+					}
+
+					p += length;
+				}
+			}
+		}
+	}
+}
+
+void layoutIp6(
+	jnc.DynamicLayout* layout,
+	size_t size
+) {
+	size_t end = getPduEnd(layout, size);
+	io.IpProtocol nextHeader;
+	size_t payloadSize;
+
+	dylayout (layout) {
+		[ @io.Ip6Hdr, @NetworkLayerAttr ]
+		dyfield ip6 {
+			[ ungroup ]
+			dyfield io.Ip6Hdr ip6Hdr;
+
+			[ ungroup ]
+			dyfield Ip6Actions actions;
+
+			nextHeader = ip6Hdr.m_nextHeader;
+			payloadSize = ip6Hdr.m_payloadLength;
+		}
+	}
+
+	payloadSize = getClampedSize(layout, payloadSize, end);
+	size_t payloadEnd = layout.m_size + payloadSize;
+
+	switch (nextHeader) {
+	case io.IpProtocol.Icmp6:
+		layoutIcmp6(layout, payloadSize);
+		break;
+
+	case io.IpProtocol.Tcp:
+		layoutTcp(layout, payloadSize);
+		break;
+
+	case io.IpProtocol.Udp:
+		layoutUdp(layout, payloadSize);
+		break;
+
+	default:
+		layoutProtoData(layout, "IPv6 payload", ProtoColor.Payload, payloadSize);
+	}
+
+	layoutProtoData(layout, "IPv6 payload", ProtoColor.Payload, getTailSize(layout, payloadEnd)); // unparsed
+}
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+void layoutIcmp(
+	jnc.DynamicLayout* layout,
+	size_t size
+) {
+	size_t end = getPduEnd(layout, size);
+
+	dylayout (layout) {
+		[ @io.IcmpHdr, @TransportLayerAttr ]
+		dyfield icmp {
+			[ ungroup ]
+			dyfield io.IcmpHdr icmpHdr;
+
+			[ ungroup ]
+			dyfield IcmpActions actions;
+		}
+	}
+
+	layoutProtoData(layout, "ICMP payload", ProtoColor.Payload, getTailSize(layout, end));
+}
+
+void layoutIcmp6(
+	jnc.DynamicLayout* layout,
+	size_t size
+) {
+	size_t end = getPduEnd(layout, size);
+
+	dylayout (layout) {
+		[ @io.Icmp6Hdr, @TransportLayerAttr ]
+		dyfield io.Icmp6Hdr icmp6Hdr;
+	}
+
+	layoutProtoData(layout, "ICMPv6 payload", ProtoColor.Payload, getTailSize(layout, end));
+}
+
+void layoutIgmp(
+	jnc.DynamicLayout* layout,
+	size_t size
+) {
+	size_t end = getPduEnd(layout, size);
+
+	dylayout (layout) {
+		[ @io.IgmpHdr, @TransportLayerAttr ]
+		dyfield io.IgmpHdr igmpHdr;
+	}
+
+	layoutProtoData(layout, "IGMP payload", ProtoColor.Payload, getTailSize(layout, end));
+}
+
+void layoutTcp(
+	jnc.DynamicLayout* layout,
+	size_t size
+) {
+	size_t end = getPduEnd(layout, size);
+
+	dylayout (layout) {
+		[ @io.TcpHdr, @TransportLayerAttr ]
+		dyfield tcp {
+			[ ungroup ]
+			dyfield io.TcpHdr tcpHdr;
+
+			[ ungroup ]
+			dyfield TcpActions actions;
+
+			size_t dataOffset = tcpHdr.m_dataOffset * sizeof(uint32_t);
+			if (dataOffset > sizeof(io.TcpHdr))
+				[
+					@OptionsAttr,
+					displayName = "TCP options",
+					binary
+				]
+				dyfield char options[dataOffset - sizeof(io.TcpHdr)];
+		}
+	}
+
+	layoutProtoData(layout, "TCP payload", ProtoColor.Payload, getTailSize(layout, end));
+}
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+enum UdpAppProto {
+	None,
+	Dns,
+	Nbns,
+	Mdns,
+	Llmnr,
+	Dhcp,
+}
+
+UdpAppProto getUdpPortAppProto(uint16_t port) {
+	switch (port) {
+	case 53:
+		return UdpAppProto.Dns;
+
+	case 67:
+	case 68:
+		return UdpAppProto.Dhcp;
+
+	case 137:
+		return UdpAppProto.Nbns;
+
+	case 5353:
+		return UdpAppProto.Mdns;
+
+	case 5355:
+		return UdpAppProto.Llmnr;
+
+	default:
+		return UdpAppProto.None;
+	}
+}
+
+// if both ports are known, the lower one wins
+
+UdpAppProto getUdpAppProto(io.UdpHdr const* hdr) {
+	UdpAppProto srcProto = getUdpPortAppProto(hdr.m_srcPort);
+	UdpAppProto dstProto = getUdpPortAppProto(hdr.m_dstPort);
+	return srcProto && (!dstProto || hdr.m_srcPort <= hdr.m_dstPort) ? srcProto : dstProto;
+}
+
+void layoutUdp(
+	jnc.DynamicLayout* layout,
+	size_t size
+) {
+	size_t end = getPduEnd(layout, size);
+	UdpAppProto appProto;
+	size_t payloadSize;
+
+	dylayout (layout) {
+		[ @io.UdpHdr, @TransportLayerAttr ]
+		dyfield udp {
+			[ ungroup ]
+			dyfield io.UdpHdr udpHdr;
+
+			[ ungroup ]
+			dyfield UdpActions actions;
+
+			appProto = getUdpAppProto(udpHdr);
+			payloadSize = udpHdr.m_length > sizeof(io.UdpHdr) ? udpHdr.m_length - sizeof(io.UdpHdr) : 0;
+		}
+	}
+
+	payloadSize = getClampedSize(layout, payloadSize, end);
+	if (!payloadSize)
+		return;
+
+	size_t payloadEnd = layout.m_size + payloadSize;
+
+	switch (appProto) {
+	case UdpAppProto.Dns:
+		layoutDns(layout, io.DnsFlavor.Dns, payloadSize);
+		break;
+
+	case UdpAppProto.Nbns:
+		layoutDns(layout, io.DnsFlavor.Nbns, payloadSize);
+		break;
+
+	case UdpAppProto.Mdns:
+		layoutDns(layout, io.DnsFlavor.Mdns, payloadSize);
+		break;
+
+	case UdpAppProto.Llmnr:
+		layoutDns(layout, io.DnsFlavor.Llmnr, payloadSize);
+		break;
+
+	case UdpAppProto.Dhcp:
+		layoutDhcp(layout, payloadSize);
+		break;
+
+	default:
+		layoutProtoData(layout, "UDP payload", ProtoColor.Payload, payloadSize);
+	}
+
+	layoutProtoData(layout, "UDP payload", ProtoColor.Payload, getTailSize(layout, payloadEnd)); // unparsed
+}
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+void layoutDns(
+	jnc.DynamicLayout* layout,
+	io.DnsFlavor flavor,
+	size_t size
+) {
+	dylayout (layout) {
+		[
+			@io.DnsHdr,
+			@AppLayerAttr,
+			displayName = io.getDnsFlavorName(flavor)
+		]
+		dyfield dns {
+			io.layoutDnsMessage(layout, flavor, size);
+		}
+	}
+}
+
+void layoutDhcp(
+	jnc.DynamicLayout* layout,
+	size_t size
+) {
+	dylayout (layout) {
+		[ @io.DhcpHdr, @AppLayerAttr ]
+		dyfield dhcp {
+			io.layoutDhcpMessage(layout, size);
+		}
+	}
+}
+
+//..............................................................................
 
 uint_t calcChecksum16(
 	void const* p0,

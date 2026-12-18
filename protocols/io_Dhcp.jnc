@@ -3,6 +3,7 @@
 // DHCP (dynamic host configuration protocol) defitions
 //
 
+import "ui_Color.jnc"
 import "std_String.jnc"
 
 namespace io {
@@ -100,19 +101,19 @@ struct DhcpHdr {
 
 	[
 		displayName = "Client hardware address",
-		formatFunc = formatEthernetAddress
+		formatFunc = formatDhcpHardwareAddress
 	]
 	uint8_t m_hardwareAddress[16];
 
 	[
 		displayName = "Server host name",
-		formatSpec = "'%s'"
+		formatFunc = formatDhcpString
 	]
 	char m_serverName[64];
 
 	[
 		displayName = "Boot file name",
-		formatSpec = "'%s'"
+		formatFunc = formatDhcpString
 	]
 	char m_bootFileName[128];
 
@@ -354,6 +355,27 @@ string_t formatString(
 	return string_t(p, size);
 }
 
+// field formatFuncs (DhcpHdr is represented as a dynamic layout)
+
+string_t formatDhcpHardwareAddress(
+	void const* p,
+	size_t size,
+	jnc.ModuleItemDecl* decl
+) {
+	return formatEthernetAddress(p);
+}
+
+string_t formatDhcpString(
+	void const* p,
+	size_t size,
+	jnc.ModuleItemDecl* decl
+) {
+	void const* end = memchr(p, 0, size);
+	return $"'%1'"(string_t(p, end ? end - p : size));
+}
+
+// option formatFuncs
+
 string_t formatEthernetAddress(void const* p) {
 	return ((io.EthernetAddress const*)p).getString();
 }
@@ -390,6 +412,155 @@ string_t formatDhcpClientIdentifier(
 	return *(DhcpHardwareType const*)p == DhcpHardwareType.Ethernet ?
 		formatEthernetAddress(p + 1) :
 		null;
+}
+
+//..............................................................................
+
+typedef string_t DhcpOptionFormatFunc(void const* p);
+
+typedef string_t DhcpOptionFormatExFunc(
+	void const* p,
+	size_t size
+);
+
+// formats an option value with the formatter of the option type; null if none
+
+string_t getDhcpOptionValueString(
+	DhcpOptionType type,
+	void const* p,
+	size_t size
+) {
+	jnc.EnumConst* optionConst = typeof(DhcpOptionType).findConst(type);
+	if (!optionConst)
+		return null;
+
+	DhcpOptionFormatExFunc thin* formatExFunc = optionConst.findAttributeValue("formatExFunc");
+	if (formatExFunc)
+		return formatExFunc(p, size);
+
+	DhcpOptionFormatFunc thin* formatFunc = optionConst.findAttributeValue("formatFunc");
+	if (formatFunc)
+		return formatFunc(p);
+
+	jnc.Type* displayType = optionConst.findAttributeValue("displayType");
+	if (displayType)
+		return displayType.getValueString(p);
+
+	jnc.DataPtrType* displayPtrType = optionConst.findAttributeValue("displayPtrType");
+	if (displayPtrType)
+		return displayPtrType.getTargetValueString(p);
+
+	return null;
+}
+
+// formatFunc of option values (bound to the option type)
+
+string_t formatDhcpOptionValue(
+	void const* p,
+	size_t size,
+	jnc.ModuleItemDecl* decl,
+	DhcpOptionType type
+) {
+	return getDhcpOptionValueString(type, p, size);
+}
+
+// digestFunc of options
+
+string_t getDhcpOptionDigest(
+	void const* p,
+	size_t size,
+	jnc.ModuleItemDecl* decl
+) {
+	return typeof(DhcpOptionType).getValueString(p, "0x%02X");
+}
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+// lays out the header & the options into the current group; the message is
+// bounded by size (-1 for the rest of the buffer); throws on a truncated option
+
+void layoutDhcpMessage(
+	jnc.DynamicLayout* layout,
+	size_t size = -1
+) {
+	size_t limit = layout.m_bufferSize - layout.m_size;
+	void const* end = layout.m_p + layout.m_size + (size < limit ? size : limit);
+
+	dylayout (layout) {
+		[ ungroup ]
+		dyfield DhcpHdr hdr;
+
+		void const* p = &hdr + 1;
+		if (p < end) {
+			[
+				displayName = "DHCP options",
+				backColor = ui.StdColor.PastelYellow
+			]
+			dyfield options {
+				for (size_t i = 1; p < end; i++) {
+					DhcpOptionType type = *(DhcpOptionType const*)p;
+					if (type == DhcpOptionType.Pad || type == DhcpOptionType.End) {
+						[
+							displayName = $"#%1"(i),
+							formatSpec = "0x%02X"
+						]
+						dyfield DhcpOptionType option;
+
+						p++;
+
+						if (type == DhcpOptionType.End)
+							break;
+
+						continue;
+					}
+
+					if (end - p < sizeof(DhcpOptionHdr) || ((DhcpOptionHdr const*)p).m_length > end - p - sizeof(DhcpOptionHdr))
+						throw "truncated DHCP option";
+
+					size_t length = ((DhcpOptionHdr const*)p).m_length;
+					void const* data = p + sizeof(DhcpOptionHdr);
+
+					[
+						displayName = $"#%1"(i),
+						digestFunc = getDhcpOptionDigest
+					]
+					dyfield option {
+						[
+							displayName = "Option",
+							formatSpec = "0x%02X"
+						]
+						dyfield DhcpOptionType optionType;
+
+						[ displayName = "Length" ]
+						dyfield uint8_t optionLength;
+
+						if (length)
+							if (getDhcpOptionValueString(type, data, length))
+								[
+									displayName = "Value",
+									formatFunc = formatDhcpOptionValue~(,,, type)
+								]
+								dyfield char value[length];
+							else
+								[
+									displayName = "Value",
+									binary
+								]
+								dyfield char value[length];
+					}
+
+					p = data + length;
+				}
+			}
+		}
+
+		if (p < end)
+			[
+				displayName = "Padding",
+				binary
+			]
+			dyfield char padding[end - p];
+	}
 }
 
 //..............................................................................

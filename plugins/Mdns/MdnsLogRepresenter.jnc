@@ -132,7 +132,7 @@ void representMdnsPacketDigest(
 		io.formatDnsDigest(message)
 	));
 
-	io.MdnsRecordCollector* collector = new io.MdnsRecordCollector;
+	io.DnsRecordCollector* collector = new io.DnsRecordCollector;
 	bool isValid = io.collectMdnsRecords(collector, message, messageSize);
 
 	size_t count = collector.m_recordArray.m_count;
@@ -147,9 +147,9 @@ void representMdnsPacketDigest(
 		if (i == previewLineIdx)
 			representation.m_lineAttr.m_flags |= log.LineAttrFlags.Preview;
 
-		io.MdnsRecord const* record = collector.m_recordArray.m_p[i];
+		io.DnsRecord const* record = collector.m_recordArray.m_p[i];
 		string_t typeString = typeof(io.DnsType).getValueString(record.m_type);
-		if (record.m_section == io.MdnsRecordSection.Question)
+		if (record.m_section == io.DnsRecordSection.Question)
 			representation.addHyperText($"Question:\t%1 (%2)"(record.m_name, typeString));
 		else {
 			string_t valueString = record.getValueString();
