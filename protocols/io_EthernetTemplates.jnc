@@ -92,6 +92,14 @@ static void PayloadAttr;
 
 [
 	displayNameAttr = "\e[1m",
+	backColor = ProtoColor.LinkLayer,
+	foldFlag = ProtoFoldFlag.LinkLayer, // shared with link-layer headers: all 7 fold flags are taken
+	digestFunc = getSizeDigest
+]
+static void LinkLayerTrailerAttr;
+
+[
+	displayNameAttr = "\e[1m",
 	backColor = ProtoColor.Options,
 	foldFlag = ProtoFoldFlag.Options,
 	digestFunc = getSizeDigest
@@ -142,12 +150,11 @@ size_t getClampedSize(
 	return size < limit ? size : limit;
 }
 
-// lays out protocol data as a binary block (payload, or an unparsed tail)
+// lays out a protocol payload (or an unparsed tail) as a binary block
 
-void layoutProtoData(
+void layoutPayload(
 	jnc.DynamicLayout* layout,
 	string_t name,
-	uint_t color,
 	size_t size
 ) {
 	if (!size)
@@ -157,7 +164,26 @@ void layoutProtoData(
 		[
 			@PayloadAttr,
 			displayName = name,
-			backColor = color,
+			binary
+		]
+		dyfield char data[size];
+	}
+}
+
+// lays out the bytes of a link-layer frame past its payload (padding, FCS, etc.)
+
+void layoutLinkLayerTrailer(
+	jnc.DynamicLayout* layout,
+	string_t name,
+	size_t size
+) {
+	if (!size)
+		return;
+
+	dylayout (layout) {
+		[
+			@LinkLayerTrailerAttr,
+			displayName = name,
 			binary
 		]
 		dyfield char data[size];
@@ -347,10 +373,10 @@ void layoutEthernetII(
 		break;
 
 	default:
-		layoutProtoData(layout, "ETHERNET payload", ProtoColor.Payload, payloadSize);
+		layoutPayload(layout, "ETHERNET payload", payloadSize);
 	}
 
-	layoutProtoData(layout, "ETHERNET trailer", ProtoColor.LinkLayer, getTailSize(layout, end));
+	layoutLinkLayerTrailer(layout, "ETHERNET trailer", getTailSize(layout, end));
 }
 
 void layoutIeee8023(
@@ -368,7 +394,7 @@ void layoutIeee8023(
 	}
 
 	layoutLlc(layout, getClampedSize(layout, length, end));
-	layoutProtoData(layout, "ETHERNET trailer", ProtoColor.LinkLayer, getTailSize(layout, end));
+	layoutLinkLayerTrailer(layout, "ETHERNET trailer", getTailSize(layout, end));
 }
 
 void layoutLlc(
@@ -389,7 +415,7 @@ void layoutLlc(
 			dyfield io.LlcHdr llcHdr;
 	}
 
-	layoutProtoData(layout, "LLC payload", ProtoColor.Payload, getTailSize(layout, end));
+	layoutPayload(layout, "LLC payload", getTailSize(layout, end));
 }
 
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
@@ -420,10 +446,10 @@ void layoutLoopback(
 		break;
 
 	default:
-		layoutProtoData(layout, "LOOPBACK payload", ProtoColor.Payload, payloadSize);
+		layoutPayload(layout, "LOOPBACK payload", payloadSize);
 	}
 
-	layoutProtoData(layout, "LOOPBACK trailer", ProtoColor.LinkLayer, getTailSize(layout, end));
+	layoutLinkLayerTrailer(layout, "LOOPBACK trailer", getTailSize(layout, end));
 }
 
 // IPv4 or IPv6 (by the version field)
@@ -446,10 +472,10 @@ void layoutRawIp(
 		break;
 
 	default:
-		layoutProtoData(layout, "RAW payload", ProtoColor.Payload, payloadSize);
+		layoutPayload(layout, "RAW payload", payloadSize);
 	}
 
-	layoutProtoData(layout, "RAW trailer", ProtoColor.LinkLayer, getTailSize(layout, end));
+	layoutLinkLayerTrailer(layout, "RAW trailer", getTailSize(layout, end));
 }
 
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
@@ -562,7 +588,7 @@ void layoutIp(
 	payloadSize = getClampedSize(layout, payloadSize, end);
 
 	if (isFragmented) {
-		layoutProtoData(layout, "IP payload [FRAGMENTED]", ProtoColor.Payload, payloadSize);
+		layoutPayload(layout, "IP payload [FRAGMENTED]", payloadSize);
 		return;
 	}
 
@@ -586,10 +612,10 @@ void layoutIp(
 		break;
 
 	default:
-		layoutProtoData(layout, "IP payload", ProtoColor.Payload, payloadSize);
+		layoutPayload(layout, "IP payload", payloadSize);
 	}
 
-	layoutProtoData(layout, "IP payload", ProtoColor.Payload, getTailSize(layout, payloadEnd)); // unparsed
+	layoutPayload(layout, "IP payload", getTailSize(layout, payloadEnd)); // unparsed
 }
 
 void layoutIpOptions(
@@ -695,10 +721,10 @@ void layoutIp6(
 		break;
 
 	default:
-		layoutProtoData(layout, "IPv6 payload", ProtoColor.Payload, payloadSize);
+		layoutPayload(layout, "IPv6 payload", payloadSize);
 	}
 
-	layoutProtoData(layout, "IPv6 payload", ProtoColor.Payload, getTailSize(layout, payloadEnd)); // unparsed
+	layoutPayload(layout, "IPv6 payload", getTailSize(layout, payloadEnd)); // unparsed
 }
 
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
@@ -720,7 +746,7 @@ void layoutIcmp(
 		}
 	}
 
-	layoutProtoData(layout, "ICMP payload", ProtoColor.Payload, getTailSize(layout, end));
+	layoutPayload(layout, "ICMP payload", getTailSize(layout, end));
 }
 
 void layoutIcmp6(
@@ -734,7 +760,7 @@ void layoutIcmp6(
 		dyfield io.Icmp6Hdr icmp6Hdr;
 	}
 
-	layoutProtoData(layout, "ICMPv6 payload", ProtoColor.Payload, getTailSize(layout, end));
+	layoutPayload(layout, "ICMPv6 payload", getTailSize(layout, end));
 }
 
 void layoutIgmp(
@@ -748,7 +774,7 @@ void layoutIgmp(
 		dyfield io.IgmpHdr igmpHdr;
 	}
 
-	layoutProtoData(layout, "IGMP payload", ProtoColor.Payload, getTailSize(layout, end));
+	layoutPayload(layout, "IGMP payload", getTailSize(layout, end));
 }
 
 void layoutTcp(
@@ -777,7 +803,7 @@ void layoutTcp(
 		}
 	}
 
-	layoutProtoData(layout, "TCP payload", ProtoColor.Payload, getTailSize(layout, end));
+	layoutPayload(layout, "TCP payload", getTailSize(layout, end));
 }
 
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
@@ -872,10 +898,10 @@ void layoutUdp(
 		break;
 
 	default:
-		layoutProtoData(layout, "UDP payload", ProtoColor.Payload, payloadSize);
+		layoutPayload(layout, "UDP payload", payloadSize);
 	}
 
-	layoutProtoData(layout, "UDP payload", ProtoColor.Payload, getTailSize(layout, payloadEnd)); // unparsed
+	layoutPayload(layout, "UDP payload", getTailSize(layout, payloadEnd)); // unparsed
 }
 
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
