@@ -162,7 +162,7 @@ enum DnsResponseCode {
 
 [
 	displayName = "DNS",
-	formatDigestFunc = formatDnsDigest
+	digestFunc = formatDnsDigest
 ]
 struct DnsHdr {
 	[

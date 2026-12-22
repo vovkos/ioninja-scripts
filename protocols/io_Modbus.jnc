@@ -1076,7 +1076,7 @@ async void layoutModbusAdu(
 						displayName = "ADU",
 						valueText = "(Hex-encoded)",
 						codec = typeof(HexFieldCodec),
-						packetTemplate = role == ModbusRole.Slave ?
+						decodedLayout = role == ModbusRole.Slave ?
 							declof(layoutModbusAsciiDecodedReplyAdu) :
 							declof(layoutModbusAsciiDecodedRequestAdu)
 					]

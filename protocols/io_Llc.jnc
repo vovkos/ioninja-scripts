@@ -46,7 +46,7 @@ enum Lsap: uint8_t {
 
 [
 	displayName = "LLC",
-	formatDigestFunc = formatLlcDigest
+	digestFunc = formatLlcDigest
 ]
 struct LlcHdr {
 	[
@@ -72,7 +72,7 @@ struct LlcHdr {
 
 [
 	displayName = "LLC",
-	formatDigestFunc = formatLlcDigest
+	digestFunc = formatLlcDigest
 ]
 struct LlcHdr16 {
 	[

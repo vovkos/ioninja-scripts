@@ -7,7 +7,7 @@ import "io_base.jncx"
 import "io_SocketAddress.jnc"
 import "io_Mdns.jnc"
 import "log_Representation.jnc"
-import "log_RepresentDynamicLayout.jnc"
+import "log_DynamicLayoutRepresenter.jnc"
 import "log_Writer.jnc"
 import "std_Array.jnc"
 import "MdnsLogRecordCode.jnc"
@@ -190,10 +190,10 @@ void representMdnsMessage(
 	size_t size,
 	uint_t foldFlags
 ) {
-	jnc.DynamicLayoutSectionBuilder builder;
-	jnc.DynamicLayout layout(builder, p, size);
+	log.DynamicLayoutRepresenter representer(representation, foldFlags);
+	jnc.DynamicLayout layout(representer, p, size);
 	io.layoutMdnsMessage(layout);
-	log.representDynamicLayout(representation, builder.m_sectionGroup, p, layout.m_size, foldFlags);
+	representer.addRawBin(p, layout.m_size);
 
 catch:
 	representation.m_lineAttr.m_backColor = log.StdLogColor.Warning;

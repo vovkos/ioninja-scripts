@@ -3,8 +3,12 @@
 // DHCP (dynamic host configuration protocol) defitions
 //
 
+import "io_base.jncx"
+import "io_SocketAddress.jnc"
+import "io_Ethernet.jnc"
 import "ui_Color.jnc"
 import "std_String.jnc"
+import "log_RepresenterUtils.jnc"
 
 namespace io {
 
@@ -42,7 +46,7 @@ enum DhcpCookie: uint32_t {
 
 [
 	displayName = "DHCP",
-	formatDigestFunc = formatDhcpDigest
+	digestFunc = formatDhcpDigest
 ]
 struct DhcpHdr {
 	[ displayName = "Operation" ]
@@ -188,22 +192,22 @@ enum DhcpOptionType: uint8_t {
 	ImpressServer           = 10,
 	ResourceLocationServer  = 11,
 
-	[ formatExFunc = formatString ]
+	[ formatFunc = formatString ]
 	HostName                = 12,
 
 	BootFileSize            = 13,
 	MeritDumpFile           = 14,
 
-	[ formatExFunc = formatString ]
+	[ formatFunc = formatString ]
 	DomainName              = 15,
 
 	[ formatFunc = formatIpAddress ]
 	SwapServer              = 16,
 
-	[ formatExFunc = formatString ]
+	[ formatFunc = formatString ]
 	RootPath                = 17,
 
-	[ formatExFunc = formatString ]
+	[ formatFunc = formatString ]
 	ExtensionsPath          = 18,
 
 	// RFC 2132 IP Layer Parameters per Host
@@ -280,10 +284,10 @@ enum DhcpOptionType: uint8_t {
 	[ formatFunc = formatIpAddress ]
 	ServerIdentifier       = 54,
 
-	[ formatExFunc = formatDhcpParameterRequestList ]
+	[ formatFunc = formatDhcpParameterRequestList ]
 	ParameterRequestList   = 55,
 
-	[ formatExFunc = formatString ]
+	[ formatFunc = formatString ]
 	Message                = 56,
 
 	[ displayPtrType = typeof(bigendian uint16_t*) ]
@@ -295,16 +299,16 @@ enum DhcpOptionType: uint8_t {
 	[ displayPtrType = typeof(bigendian uint32_t*) ]
 	RebindingTimeValue     = 59,
 
-	[ formatExFunc = formatString ]
+	[ formatFunc = formatString ]
 	VendorClassIdentifier  = 60,
 
-	[ formatExFunc = formatDhcpClientIdentifier ]
+	[ formatFunc = formatDhcpClientIdentifier ]
 	ClientIdentifier       = 61,
 
-	[ formatExFunc = formatString ]
+	[ formatFunc = formatString ]
 	TftpServerName         = 66,
 
-	[ formatExFunc = formatString ]
+	[ formatFunc = formatString ]
 	BootfileName           = 67,
 
 	// Non-RFC 2132 Extensions
@@ -416,13 +420,6 @@ string_t formatDhcpClientIdentifier(
 
 //..............................................................................
 
-typedef string_t DhcpOptionFormatFunc(void const* p);
-
-typedef string_t DhcpOptionFormatExFunc(
-	void const* p,
-	size_t size
-);
-
 // formats an option value with the formatter of the option type; null if none
 
 string_t getDhcpOptionValueString(
@@ -434,13 +431,9 @@ string_t getDhcpOptionValueString(
 	if (!optionConst)
 		return null;
 
-	DhcpOptionFormatExFunc thin* formatExFunc = optionConst.findAttributeValue("formatExFunc");
-	if (formatExFunc)
-		return formatExFunc(p, size);
-
-	DhcpOptionFormatFunc thin* formatFunc = optionConst.findAttributeValue("formatFunc");
+	log.ToStringFuncEx* formatFunc = optionConst.findAttributeValue("formatFunc");
 	if (formatFunc)
-		return formatFunc(p);
+		return formatFunc(p, size, optionConst);
 
 	jnc.Type* displayType = optionConst.findAttributeValue("displayType");
 	if (displayType)

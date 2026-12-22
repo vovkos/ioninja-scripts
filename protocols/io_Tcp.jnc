@@ -40,7 +40,7 @@ string_t formatTcpFlagString(TcpFlags flags) {
 
 [
 	displayName = "TCP",
-	formatDigestFunc = formatTcpDigest
+	digestFunc = formatTcpDigest
 ]
 struct TcpHdr {
 	[ displayName = "Source port" ]

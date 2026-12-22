@@ -47,7 +47,7 @@ enum Icmp6Type: uint8_t {
 
 [
 	displayName = "ICMPv6",
-	formatDigestFunc = formatIcmp6Digest
+	digestFunc = formatIcmp6Digest
 ]
 struct Icmp6Hdr {
 	[ displayName = "Type" ]

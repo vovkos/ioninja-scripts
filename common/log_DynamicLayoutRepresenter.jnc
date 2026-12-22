@@ -1,0 +1,694 @@
+import "log_Representation.jnc"
+import "log_RepresenterUtils.jnc"
+import "ui_ColorRangeTree.jnc"
+import "ias_FieldCodec.jnc"
+import "stdt_Array.jnc"
+
+namespace log {
+
+//..............................................................................
+
+enum DynamicLayoutBinPartCode {
+	Binary = 1, // blocks marked with the "binary" attribute
+	Raw,        // raw block following the dynamic layout representation (+1 per codec nesting level)
+}
+
+//..............................................................................
+
+// represents a dynamic layout as it's being laid out; the caller adds the raw bin afterwards:
+//
+//   log.DynamicLayoutRepresenter representer(representation, foldFlags);
+//   jnc.DynamicLayout layout(representer, p, size);
+//   layoutXxx(layout);
+//   representer.addRawBin(p, layout.m_size);
+
+class DynamicLayoutRepresenter: jnc.DynamicLayoutSink {
+protected:
+	enum GroupKind {
+		Expanded,  // header written on open (with a deferred bin link); children represented
+		Ungrouped, // no header; children represented at the same indent
+		Collapsed, // children skipped; header with the digest written on close
+		Binary,    // children skipped; header and bin written on close
+		Encoded,   // children skipped; header and the decoded layout written on close
+		Skipped,   // nested in a skipped group
+	}
+
+	struct Group {
+		GroupKind m_kind;
+		uint_t m_binLinkId;      // Expanded non-root groups only, -1 otherwise
+		size_t m_colorRangeIdx;  // -1 if no backColor
+		uint_t m_prevBackColor;
+		string_t m_prevIndent;
+	}
+
+	// replayed into ui.ColorRangeTree in pre-order (a group's range is reserved on open)
+
+	struct ColorRange {
+		size_t m_offset;
+		size_t m_length;
+		uint_t m_color;
+	}
+
+protected:
+	Representation* m_representation;
+	uint_t m_foldFlags;
+	uint_t m_binPartCode; // DynamicLayoutBinPartCode.Raw + 0, 1, ...
+	string_t m_indent;
+	stdt.Array<Group> m_groupStack;
+	stdt.Array<ColorRange> m_colorRangeArray;
+
+public:
+	bool readonly m_isCollapsed; // the root group is collapsed (the layout stops there)
+
+public:
+	construct(
+		Representation* representation,
+		uint_t foldFlags,
+		uint_t binPartCode = DynamicLayoutBinPartCode.Raw,
+		string_t indent = null
+	);
+
+	// adds the raw bin of the laid-out data (unless the root group is collapsed)
+	// and colorizes it according to the backColor attributes
+
+	void addRawBin(
+		void const* p,
+		size_t size
+	);
+
+	override jnc.DynamicLayoutSinkResult errorcode onStruct(
+		jnc.StructType* structType,
+		size_t offset,
+		void const* p
+	);
+
+	override jnc.DynamicLayoutSinkResult errorcode onArray(
+		jnc.ModuleItemDecl* decl,
+		jnc.Type* type,
+		size_t elementCount,
+		jnc.PtrTypeFlags ptrTypeFlags,
+		size_t offset,
+		void const* p
+	);
+
+	override jnc.DynamicLayoutSinkResult errorcode onField(
+		jnc.ModuleItemDecl* decl,
+		jnc.Type* type,
+		jnc.PtrTypeFlags ptrTypeFlags,
+		size_t offset,
+		void const* p
+	);
+
+	override jnc.DynamicLayoutSinkResult errorcode onBitField(
+		jnc.ModuleItemDecl* decl,
+		jnc.Type* type,
+		uint_t bitOffset,
+		uint_t bitCount,
+		jnc.PtrTypeFlags ptrTypeFlags,
+		size_t offset,
+		void const* p
+	);
+
+	override jnc.DynamicLayoutSinkResult errorcode onGroupOpened(
+		jnc.ModuleItemDecl* decl,
+		size_t offset
+	);
+
+	override jnc.DynamicLayoutSinkResult errorcode onGroupClosed(
+		jnc.ModuleItemDecl* decl,
+		size_t offset,
+		void const* p,
+		size_t size
+	);
+
+protected:
+	bool isSkipping() {
+		return m_groupStack.m_count && m_groupStack.m_p[m_groupStack.m_count - 1].m_kind >= GroupKind.Collapsed;
+	}
+
+	GroupKind getGroupKind(jnc.ModuleItemDecl safe* decl);
+
+	void colorizeBin(size_t size);
+
+	// returns the color range index or -1
+
+	size_t setItemBackColor(
+		jnc.ModuleItemDecl safe* decl,
+		size_t offset,
+		size_t length
+	);
+
+	string_t getLinkedItemName(
+		jnc.ModuleItemDecl safe* decl,
+		size_t offset,
+		size_t size
+	);
+
+	// returns true if expanded
+
+	bool representGroupHeader(
+		jnc.ModuleItemDecl safe* decl,
+		string_t name, // linked
+		void const* p,
+		size_t size,
+		string_t indent
+	);
+
+	// returns true if this is a binary (or encoded) item and it was represented
+
+	bool representBinary(
+		jnc.ModuleItemDecl safe* decl,
+		size_t offset,
+		void const* p,
+		size_t size,
+		string_t indent
+	);
+
+	void representEncoded(
+		jnc.ModuleItemDecl safe* decl,
+		jnc.ClassType* codecType,
+		void const* p,
+		size_t size,
+		string_t indent
+	);
+
+	void representArray(
+		jnc.ModuleItemDecl safe* decl,
+		jnc.Type* elementType,
+		jnc.PtrTypeFlags ptrTypeFlags,
+		size_t elementCount,
+		size_t offset,
+		void const* p,
+		string_t indent
+	);
+
+	void representFields(
+		jnc.DerivableType safe* type,
+		size_t offset0,
+		void const* p0,
+		string_t indent
+	);
+
+	void representField(
+		jnc.ModuleItemDecl safe* decl,
+		jnc.Type safe* type,
+		jnc.PtrTypeFlags ptrTypeFlags,
+		uint_t bitOffset = 0,
+		uint_t bitCount = 0,
+		size_t offset,
+		void const* p,
+		string_t indent
+	);
+}
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+DynamicLayoutRepresenter.construct(
+	Representation* representation,
+	uint_t foldFlags,
+	uint_t binPartCode,
+	string_t indent
+) {
+	m_representation = representation;
+	m_foldFlags = foldFlags;
+	m_binPartCode = binPartCode;
+	m_indent = indent;
+}
+
+void DynamicLayoutRepresenter.addRawBin(
+	void const* p,
+	size_t size
+) {
+	if (m_isCollapsed)
+		return;
+
+	uint_t prevTextColor = m_representation.m_lineAttr.m_textColor;
+	m_representation.m_lineAttr.m_textColor = ui.StdColor.BrightBlack;
+	m_representation.addBreak();
+	m_representation.addBin(m_binPartCode, p, size);
+	m_representation.m_lineAttr.m_textColor = prevTextColor;
+
+	colorizeBin(size);
+}
+
+jnc.DynamicLayoutSinkResult errorcode DynamicLayoutRepresenter.onStruct(
+	jnc.StructType* structType,
+	size_t offset,
+	void const* p
+) {
+	if (!isSkipping())
+		representFields(structType, offset, p, m_indent);
+
+	return jnc.DynamicLayoutSinkResult.Continue;
+}
+
+jnc.DynamicLayoutSinkResult errorcode DynamicLayoutRepresenter.onArray(
+	jnc.ModuleItemDecl* decl,
+	jnc.Type* type,
+	size_t elementCount,
+	jnc.PtrTypeFlags ptrTypeFlags,
+	size_t offset,
+	void const* p
+) {
+	if (isSkipping())
+		return jnc.DynamicLayoutSinkResult.Continue;
+
+	size_t size = type.m_size * elementCount;
+	uint_t prevBackColor = m_representation.m_lineAttr.m_backColor;
+	setItemBackColor(decl, offset, size);
+
+	if (!representBinary(decl, offset, p, size, m_indent))
+		representArray(decl, type, ptrTypeFlags, elementCount, offset, p, m_indent);
+
+	m_representation.m_lineAttr.m_backColor = prevBackColor;
+	return jnc.DynamicLayoutSinkResult.Continue;
+}
+
+jnc.DynamicLayoutSinkResult errorcode DynamicLayoutRepresenter.onField(
+	jnc.ModuleItemDecl* decl,
+	jnc.Type* type,
+	jnc.PtrTypeFlags ptrTypeFlags,
+	size_t offset,
+	void const* p
+) {
+	if (isSkipping())
+		return jnc.DynamicLayoutSinkResult.Continue;
+
+	uint_t prevBackColor = m_representation.m_lineAttr.m_backColor;
+	setItemBackColor(decl, offset, type.m_size);
+
+	if (!representBinary(decl, offset, p, type.m_size, m_indent))
+		representField(decl, type, ptrTypeFlags,,, offset, p, m_indent);
+
+	m_representation.m_lineAttr.m_backColor = prevBackColor;
+	return jnc.DynamicLayoutSinkResult.Continue;
+}
+
+jnc.DynamicLayoutSinkResult errorcode DynamicLayoutRepresenter.onBitField(
+	jnc.ModuleItemDecl* decl,
+	jnc.Type* type,
+	uint_t bitOffset,
+	uint_t bitCount,
+	jnc.PtrTypeFlags ptrTypeFlags,
+	size_t offset,
+	void const* p
+) {
+	if (isSkipping())
+		return jnc.DynamicLayoutSinkResult.Continue;
+
+	uint_t prevBackColor = m_representation.m_lineAttr.m_backColor;
+	setItemBackColor(decl, offset, type.m_size);
+	representField(decl, type, ptrTypeFlags, bitOffset, bitCount, offset, p, m_indent);
+	m_representation.m_lineAttr.m_backColor = prevBackColor;
+	return jnc.DynamicLayoutSinkResult.Continue;
+}
+
+jnc.DynamicLayoutSinkResult errorcode DynamicLayoutRepresenter.onGroupOpened(
+	jnc.ModuleItemDecl* decl,
+	size_t offset
+) {
+	Group group;
+	group.m_binLinkId = -1;
+	group.m_colorRangeIdx = -1;
+	group.m_prevBackColor = m_representation.m_lineAttr.m_backColor;
+	group.m_prevIndent = m_indent;
+
+	if (isSkipping())
+		group.m_kind = GroupKind.Skipped;
+	else {
+		group.m_kind = getGroupKind(decl);
+		group.m_colorRangeIdx = setItemBackColor(decl, offset, 0); // the length is set on close
+
+		if (group.m_kind == GroupKind.Expanded) {
+			string_t name;
+			if (decl.findAttribute("root"))
+				name = getDisplayName(decl);
+			else {
+				group.m_binLinkId = m_representation.allocateBinLinkId();
+				name = $"%1%2"(getDeferredBinLink(m_binPartCode, offset, group.m_binLinkId), getDisplayName(decl));
+			}
+
+			representGroupHeader(decl, name, null, 0, m_indent);
+			m_indent += "    ";
+		}
+	}
+
+	m_groupStack.append(group);
+	return jnc.DynamicLayoutSinkResult.Continue;
+}
+
+jnc.DynamicLayoutSinkResult errorcode DynamicLayoutRepresenter.onGroupClosed(
+	jnc.ModuleItemDecl* decl,
+	size_t offset,
+	void const* p,
+	size_t size
+) {
+	size_t i = m_groupStack.m_count - 1;
+	Group group = m_groupStack.m_p[i];
+	m_groupStack.remove(i);
+
+	if (group.m_colorRangeIdx != -1)
+		m_colorRangeArray.m_p[group.m_colorRangeIdx].m_length = size;
+
+	m_indent = group.m_prevIndent;
+
+	jnc.DynamicLayoutSinkResult result = jnc.DynamicLayoutSinkResult.Continue;
+
+	switch (group.m_kind) {
+	case GroupKind.Expanded:
+		if (group.m_binLinkId != -1)
+			m_representation.defineBinLinkSize(group.m_binLinkId, size);
+		break;
+
+	case GroupKind.Collapsed:
+		representGroupHeader(decl, getLinkedItemName(decl, offset, size), p, size, m_indent);
+		if (decl.findAttribute("root")) {
+			m_isCollapsed = true;
+			result = jnc.DynamicLayoutSinkResult.Stop;
+		}
+
+		break;
+
+	case GroupKind.Binary:
+	case GroupKind.Encoded:
+		representBinary(decl, offset, p, size, m_indent);
+		break;
+	}
+
+	m_representation.m_lineAttr.m_backColor = group.m_prevBackColor;
+	return result;
+}
+
+DynamicLayoutRepresenter.GroupKind DynamicLayoutRepresenter.getGroupKind(jnc.ModuleItemDecl safe* decl) {
+	bool isEncoded = findCodecType(decl) != null;
+	bool isBinary = !isEncoded && decl.findAttribute("binary");
+	if (!isEncoded && !isBinary && decl.findAttribute("ungroup"))
+		return GroupKind.Ungrouped;
+
+	uint_t foldFlag = decl.findAttributeValue("foldFlag");
+	if (foldFlag && !(m_foldFlags & foldFlag))
+		return GroupKind.Collapsed;
+
+	return
+		isEncoded ? GroupKind.Encoded :
+		isBinary ? GroupKind.Binary :
+		GroupKind.Expanded;
+}
+
+void DynamicLayoutRepresenter.colorizeBin(size_t size) {
+	if (m_colorRangeArray.m_count <= 1) // only retro-colorize if there are multiple colors!
+		return;
+
+	ui.ColorRangeTree tree;
+	for (size_t i = 0; i < m_colorRangeArray.m_count; i++) {
+		ColorRange range = m_colorRangeArray.m_p[i];
+		tree.add(range.m_offset, range.m_length, range.m_color);
+	}
+
+	size_t rangeCount = tree.m_rangeCount;
+	if (rangeCount <= 1)
+		return;
+
+	ui.ColorRange* ranges = new ui.ColorRange[rangeCount];
+	tree.flatten(ranges, rangeCount);
+
+	for (size_t i = 0; i < rangeCount; i++) {
+		ui.ColorRange range = ranges[i];
+		ui.TextAttr attr = { ui.ColorFlags.Undefined, range.m_color, ui.FontFlags.Undefined }
+		m_representation.retroColorize(range.m_offset - size, range.m_length, attr);
+	}
+}
+
+size_t DynamicLayoutRepresenter.setItemBackColor(
+	jnc.ModuleItemDecl safe* decl,
+	size_t offset,
+	size_t length
+) {
+	jnc.Attribute* attr = decl.findAttribute("backColor");
+	if (!attr)
+		return -1;
+
+	uint_t color = attr.m_value;
+	ColorRange range = { offset, length, color };
+	m_representation.m_lineAttr.m_backColor = color;
+	size_t idx = m_colorRangeArray.m_count;
+	m_colorRangeArray.append(range);
+	return idx;
+}
+
+string_t DynamicLayoutRepresenter.getLinkedItemName(
+	jnc.ModuleItemDecl safe* decl,
+	size_t offset,
+	size_t size
+) {
+	string_t name = getDisplayName(decl);
+	if (decl.findAttribute("root")) // don't add bin links to root groups
+		return name;
+
+	return $"%1%2"(getBinLink(m_binPartCode, offset, size), name);
+}
+
+bool DynamicLayoutRepresenter.representGroupHeader(
+	jnc.ModuleItemDecl safe* decl,
+	string_t name,
+	void const* p,
+	size_t size,
+	string_t indent
+) {
+	uint_t foldFlag = decl.findAttributeValue("foldFlag");
+
+	// always add \t to preserve the name-value table column position
+
+	if (!foldFlag)
+		m_representation.addHyperText($"%1%2:\t"(indent, name));
+	else if (m_foldFlags & foldFlag)
+		m_representation.addHyperText($"%1[\e^-%2\e[34m-\e[m] %3:\t"(
+			indent,
+			foldFlag,
+			name
+		));
+	else {
+		string_t digest = getDigest(decl, p, size);
+		if (digest.m_length)
+			m_representation.addHyperText($"%1[\e^+%2\e[34m+\e[m] %3:\t%4"(
+				indent,
+				foldFlag,
+				name,
+				digest
+			));
+		else
+			m_representation.addHyperText($"%1[\e^+%2\e[34m+\e[m] %3\t"(
+				indent,
+				foldFlag,
+				name
+			));
+
+		return false;
+	}
+
+	return true;
+}
+
+bool DynamicLayoutRepresenter.representBinary(
+	jnc.ModuleItemDecl safe* decl,
+	size_t offset,
+	void const* p,
+	size_t size,
+	string_t indent
+) {
+	jnc.ClassType* codecType = findCodecType(decl);
+	if (!codecType && !decl.findAttribute("binary"))
+		return false;
+
+	if (!representGroupHeader(decl, getLinkedItemName(decl, offset, size), p, size, indent))
+		return true;
+
+	if (codecType)
+		representEncoded(decl, codecType, p, size, indent);
+	else
+		m_representation.addBin(DynamicLayoutBinPartCode.Binary, p, size);
+
+	return true;
+}
+
+void DynamicLayoutRepresenter.representEncoded(
+	jnc.ModuleItemDecl safe* decl,
+	jnc.ClassType* codecType,
+	void const* p,
+	size_t size,
+	string_t indent
+) {
+	ias.FieldCodec safe* codec = dynamic (ias.FieldCodec*)codecType.createObject();
+	std.Buffer buffer;
+	codec.decode(buffer, p, size);
+
+	DynamicLayoutFunc thin* layoutFunc = decl.findAttributeValue("decodedLayout");
+	if (!layoutFunc) {
+		uint_t prevTextColor = m_representation.m_lineAttr.m_textColor;
+		m_representation.m_lineAttr.m_textColor = ui.StdColor.BrightBlack;
+		m_representation.addBin(DynamicLayoutBinPartCode.Binary, buffer.m_p, buffer.m_size);
+		m_representation.m_lineAttr.m_textColor = prevTextColor;
+		return;
+	}
+
+	DynamicLayoutRepresenter subRepresenter(m_representation, m_foldFlags, m_binPartCode + 1, indent + "    ");
+	jnc.DynamicLayout subLayout(subRepresenter, buffer.m_p, buffer.m_size);
+	layoutFunc(subLayout);
+	subRepresenter.addRawBin(subLayout.m_p, subLayout.m_size);
+}
+
+void DynamicLayoutRepresenter.representArray(
+	jnc.ModuleItemDecl safe* decl,
+	jnc.Type* elementType,
+	jnc.PtrTypeFlags ptrTypeFlags,
+	size_t elementCount,
+	size_t offset,
+	void const* p,
+	string_t indent
+) {
+	size_t elementSize = elementType.m_size;
+	size_t arraySize = elementSize * elementCount;
+
+	if (!decl.findAttribute("ungroup")) {
+		ToStringFuncEx* formatFunc = decl.findAttributeValue("formatFunc");
+		string_t value =
+			formatFunc ? formatFunc(p, arraySize, decl) :
+			elementType.m_typeKind == jnc.TypeKind.Char ? string_t(p, elementCount) :
+			null;
+
+		if (value) {
+			m_representation.addHyperText($"%1%2:\t\e[34m%3"(
+				indent,
+				getLinkedItemName(decl, offset, arraySize),
+				value
+			));
+			return;
+		}
+
+		if (!representGroupHeader(decl, getLinkedItemName(decl, offset, arraySize), p, arraySize, indent))
+			return;
+
+		indent += "    ";
+	}
+
+	if (elementType.m_typeKindFlags & jnc.TypeKindFlags.Derivable) {
+		jnc.DerivableType safe* derivableType = dynamic (jnc.DerivableType*)elementType;
+		string_t nextIndent = indent + "    ";
+		uint_t prevFoldFlags = m_foldFlags;
+		m_foldFlags = -1; // no individual folds for array elements
+
+		for (size_t i = 0; i < elementCount; i++) {
+			m_representation.addHyperText($"%1%2[%3]:"(
+				indent,
+				getBinLink(m_binPartCode, offset, elementSize),
+				i
+			));
+
+			representFields(derivableType, offset, p, nextIndent);
+			p += elementSize;
+			offset += elementSize;
+		}
+
+		m_foldFlags = prevFoldFlags;
+	} else {
+		ToStringFunc* getValueStringFunc = getElementValueStringFunc(decl, elementType, ptrTypeFlags);
+		IndexToStringFunc* getIndexStringFunc = decl.findAttributeValue("indexFormatFunc");
+		if (!getIndexStringFunc)
+			getIndexStringFunc = stdIndexToString;
+
+		for (size_t i = 0; i < elementCount; i++) {
+			m_representation.addHyperText($"%1%2%3:\t\e[34m%4"(
+				indent,
+				getBinLink(m_binPartCode, offset, elementSize),
+				getIndexStringFunc(i),
+				getValueStringFunc(p)
+			));
+
+			offset += elementSize;
+			p += elementSize;
+		}
+	}
+}
+
+void DynamicLayoutRepresenter.representFields(
+	jnc.DerivableType safe* type,
+	size_t offset0,
+	void const* p0,
+	string_t indent
+) {
+	size_t count = type.m_baseTypeCount;
+	for (size_t i = 0; i < count; i++) { // ungroup base types unconditionally
+		jnc.BaseTypeSlot* baseTypeSlot = type.m_baseTypeArray[i];
+		representFields(
+			baseTypeSlot.m_type,
+			offset0 + baseTypeSlot.m_offset,
+			p0 + baseTypeSlot.m_offset,
+			indent
+		);
+	}
+
+	uint_t baseBackColor = m_representation.m_lineAttr.m_backColor;
+	count = type.m_fieldCount;
+	for (size_t i = 0; i < count; i++) {
+		jnc.Field* field = type.m_fieldArray[i];
+		jnc.Type* fieldType = field.m_type;
+		size_t offset = offset0 + field.m_offset;
+		void const* p = p0 + field.m_offset;
+
+		setItemBackColor(field, offset, fieldType.m_size);
+
+		if (!representBinary(field, offset, p, fieldType.m_size, indent))
+			representField(
+				field,
+				fieldType,
+				field.m_ptrTypeFlags,
+				field.m_bitOffset,
+				field.m_bitCount,
+				offset,
+				p,
+				indent
+			);
+
+		m_representation.m_lineAttr.m_backColor = baseBackColor;
+	}
+}
+
+void DynamicLayoutRepresenter.representField(
+	jnc.ModuleItemDecl safe* decl,
+	jnc.Type safe* type,
+	jnc.PtrTypeFlags ptrTypeFlags,
+	uint_t bitOffset,
+	uint_t bitCount,
+	size_t offset,
+	void const* p,
+	string_t indent
+) {
+	if ((type.m_typeKindFlags & jnc.TypeKindFlags.Derivable) &&
+		!decl.findAttribute("stringify")
+	) {
+		jnc.DerivableType* derivableType = dynamic (jnc.DerivableType*)type;
+		if (decl.findAttribute("ungroup"))
+			representFields(derivableType, offset, p, indent);
+		else if (representGroupHeader(decl, getLinkedItemName(decl, offset, type.m_size), p, type.m_size, indent))
+			representFields(derivableType, offset, p, indent + "    ");
+	} else {
+		string_t value = getValueString(
+			decl,
+			type,
+			ptrTypeFlags,
+			bitOffset,
+			bitCount,
+			p
+		);
+
+		m_representation.addHyperText($"%1%2:\t\e[34m%3"(
+			indent,
+			getLinkedItemName(decl, offset, type.m_size),
+			value
+		));
+	}
+}
+
+//..............................................................................
+
+} // namespace log

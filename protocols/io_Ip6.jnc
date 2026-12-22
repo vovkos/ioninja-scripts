@@ -81,7 +81,7 @@ enum IpOptionType: uint8_t {
 
 [
 	displayName = "IPv6",
-	formatDigestFunc = formatIp6Digest
+	digestFunc = formatIp6Digest
 ]
 struct Ip6Hdr {
 	[ displayName = "Version" ]

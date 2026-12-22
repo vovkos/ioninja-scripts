@@ -33,7 +33,7 @@ enum IcmpType: uint8_t {
 
 [
 	displayName = "ICMP",
-	formatDigestFunc = formatIcmpDigest
+	digestFunc = formatIcmpDigest
 ]
 struct IcmpHdr {
 	[ displayName = "Type" ]

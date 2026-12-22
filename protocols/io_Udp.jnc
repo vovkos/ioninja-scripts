@@ -12,7 +12,7 @@ namespace io {
 
 [
 	displayName = "UDP",
-	formatDigestFunc = formatUdpDigest
+	digestFunc = formatUdpDigest
 ]
 struct UdpHdr {
 	[ displayName = "Source port" ]

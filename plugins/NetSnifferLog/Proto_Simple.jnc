@@ -27,7 +27,7 @@ void representSimpleProtoDigestNoPayload(
 		return;
 	}
 
-	string_t digest = log.getStructDigest(type, p);
+	string_t digest = log.getDigest(type, p, type.m_size);
 
 	representation.addHyperText(
 		$"\e[1m%1 \e[10;34m%2\e[m \u2192 \e[34m%3%4%5"(

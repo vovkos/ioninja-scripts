@@ -30,7 +30,7 @@ enum ArpOpcode: uint16_t {
 
 [
 	displayName = "ARP",
-	formatDigestFunc = formatArpDigest
+	digestFunc = formatArpDigest
 ]
 struct ArpHdr {
 	[ displayName = "Hardware type" ]

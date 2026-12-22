@@ -57,32 +57,28 @@ static void MetaLayerAttr;
 [
 	displayNameAttr = "\e[1m",
 	backColor = ProtoColor.LinkLayer,
-	foldFlag = ProtoFoldFlag.LinkLayer,
-	digestFunc = getProtoDigest
+	foldFlag = ProtoFoldFlag.LinkLayer
 ]
 static void LinkLayerAttr;
 
 [
 	displayNameAttr = "\e[1m",
 	backColor = ProtoColor.NetworkLayer,
-	foldFlag = ProtoFoldFlag.NetworkLayer,
-	digestFunc = getProtoDigest
+	foldFlag = ProtoFoldFlag.NetworkLayer
 ]
 static void NetworkLayerAttr;
 
 [
 	displayNameAttr = "\e[1m",
 	backColor = ProtoColor.TransportLayer,
-	foldFlag = ProtoFoldFlag.TransportLayer,
-	digestFunc = getProtoDigest
+	foldFlag = ProtoFoldFlag.TransportLayer
 ]
 static void TransportLayerAttr;
 
 [
 	displayNameAttr = "\e[1m",
 	backColor = ProtoColor.AppLayer,
-	foldFlag = ProtoFoldFlag.AppLayer,
-	digestFunc = getProtoDigest
+	foldFlag = ProtoFoldFlag.AppLayer
 ]
 static void AppLayerAttr;
 
@@ -103,19 +99,6 @@ static void PayloadAttr;
 static void OptionsAttr;
 
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
-
-typedef string_t ProtoFormatDigestFunc(void const* p);
-
-// digestFunc of protocol headers (the formatDigestFunc of the header struct)
-
-string_t getProtoDigest(
-	void const* p,
-	size_t size,
-	jnc.ModuleItemDecl* decl
-) {
-	ProtoFormatDigestFunc thin* formatDigestFunc = decl.findAttributeValue("formatDigestFunc");
-	return formatDigestFunc ? formatDigestFunc(p) : null;
-}
 
 string_t getSizeDigest(
 	void const* p,

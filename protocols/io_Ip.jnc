@@ -35,7 +35,7 @@ bitflag enum IpFlags: uint16_t {
 
 [
 	displayName = "IP",
-	formatDigestFunc = formatIpDigest
+	digestFunc = formatIpDigest
 ]
 struct IpHdr {
 	[ displayName = "Header length" ]

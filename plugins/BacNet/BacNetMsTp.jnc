@@ -4,6 +4,7 @@
 //
 
 import "ias_FieldCodec.jnc"
+import "std_String.jnc"
 import "cobsEncoding.jnc"
 import "xor.jnc"
 
@@ -261,7 +262,7 @@ async void layoutBacNetMsTp(jnc.DynamicLayout* layout) {
 						@DataAttr,
 						valueText = "(COBS-encoded)",
 						codec = typeof(BacNetCobsCodec),
-						packetTemplate = declof(layoutBacNetNpdu)
+						decodedLayout = declof(layoutBacNetNpdu)
 					]
 					dyfield char cobsData[hdr.m_length - 3];
 

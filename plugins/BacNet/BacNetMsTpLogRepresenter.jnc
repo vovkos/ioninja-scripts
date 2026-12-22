@@ -4,7 +4,7 @@
 //
 
 import "log_Representation.jnc"
-import "log_RepresentDynamicLayout.jnc"
+import "log_DynamicLayoutRepresenter.jnc"
 import "BacNetMsTp.jnc"
 
 //..............................................................................
@@ -29,8 +29,8 @@ bool representBacNetMsTpLog(
 	case BacNetMsTpLogRecordCode.RxPacket:
 		representation.m_lineAttr.m_iconIdx = log.StdLogIcon.TxPacket + recordCode - BacNetMsTpLogRecordCode.TxPacket;
 
-		jnc.DynamicLayoutSectionBuilder builder;
-		jnc.DynamicLayout layout(jnc.DynamicLayoutMode.Stream, builder, p, size);
+		log.DynamicLayoutRepresenter representer(representation, foldFlags);
+		jnc.DynamicLayout layout(jnc.DynamicLayoutMode.Stream, representer, p, size);
 		jnc.Promise* promise = layoutBacNetMsTp(layout);
 		if (layout.m_isIncomplete) {
 			representation.m_lineAttr.m_backColor = ui.StdColor.PastelYellow;
@@ -41,7 +41,7 @@ bool representBacNetMsTpLog(
 			representation.m_lineAttr.m_iconIdx = log.StdLogIcon.Warning;
 			representation.addHyperText($"BacNetMsTp parse error: %1"(promise.m_error.m_description));
 		} else
-			log.representDynamicLayout(representation, builder.m_sectionGroup, p, layout.m_size, foldFlags);
+			representer.addRawBin(p, layout.m_size);
 
 		break;
 

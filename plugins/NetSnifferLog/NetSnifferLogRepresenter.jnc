@@ -7,7 +7,7 @@ import "io_pcap.jncx"
 import "log_Representation.jnc"
 import "log_Writer.jnc"
 import "log_RepresentStruct.jnc"
-import "log_RepresentDynamicLayout.jnc"
+import "log_DynamicLayoutRepresenter.jnc"
 import "std_Array.jnc"
 import "Protocols.jnc"
 
@@ -186,8 +186,8 @@ void representPacketLayout(
 	size_t size,
 	uint_t foldFlags
 ) {
-	jnc.DynamicLayoutSectionBuilder builder;
-	jnc.DynamicLayout layout(builder, p, size);
+	log.DynamicLayoutRepresenter representer(representation, foldFlags);
+	jnc.DynamicLayout layout(representer, p, size);
 	bool result = tryLayoutPacket(layout, layoutFunc);
 
 	if (!result) {
@@ -202,7 +202,7 @@ void representPacketLayout(
 		representation.m_lineAttr = prevAttr;
 	}
 
-	log.representDynamicLayout(representation, builder.m_sectionGroup, p, size, foldFlags);
+	representer.addRawBin(p, size);
 }
 
 bool tryLayoutPacket(

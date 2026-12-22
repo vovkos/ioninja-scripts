@@ -22,7 +22,7 @@ enum IgmpType: uint8_t {
 
 [
 	displayName = "IGMP",
-	formatDigestFunc = formatIgmpDigest
+	digestFunc = formatIgmpDigest
 ]
 struct IgmpHdr {
 	[
