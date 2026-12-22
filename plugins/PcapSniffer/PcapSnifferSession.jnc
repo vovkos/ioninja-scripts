@@ -486,17 +486,13 @@ void PcapSnifferSession.onPcapEvent(
 	if (triggeredEvents & io.PcapEvents.IncomingData) {
 		uint64_t timestamp;
 		size_t result = m_pcap.read(m_readBuffer.m_p, m_readBuffer.m_size, &timestamp);
-		if (result)
-			processPacket(timestamp, m_readBuffer.m_p, result);
+		processPacket(timestamp, m_readBuffer.m_p, result);
 	}
 
 	if (triggeredEvents & io.PcapEvents.Eof) {
-		for (;;) {
+		while (m_pcap.m_activeEvents & io.PcapEvents.IncomingData) {
 			uint64_t timestamp;
 			size_t result = m_pcap.read(m_readBuffer.m_p, m_readBuffer.m_size, &timestamp);
-			if (!result)
-				break;
-
 			processPacket(timestamp, m_readBuffer.m_p, result);
 		}
 
