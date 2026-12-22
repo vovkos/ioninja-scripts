@@ -1045,70 +1045,68 @@ async void layoutModbusAdu(
 			root // root groups are for log only (ungrouped in packet templates)
 		]
 		dyfield adu {
-			dylayout (layout) {
-				switch (protocol) {
-				case ModbusProtocol.Rtu:
+			switch (protocol) {
+			case ModbusProtocol.Rtu:
+				[ @AduAttr ]
+				dyfield ModbusRtuAduHdr aduHdr;
+
+				await layoutModbusPdu(layout, role);
+
+				[ @AduAttr ]
+				dyfield ModbusRtuCrc crc;
+				break;
+
+			case ModbusProtocol.Ascii:
+				if (flags & ModbusAduFlags.AsciiEncoded) {
+					[
+						backColor = ui.StdColor.PastelGreen,
+						ungroup
+					]
+					void FrameAttr;
+
+					[
+						@FrameAttr,
+						displayName = "Start",
+						formatSpec = "0x%02X"
+					]
+					dyfield char start;
+
+					[
+						backColor = ui.StdColor.PastelYellow,
+						displayName = "ADU",
+						valueText = "(Hex-encoded)",
+						codec = typeof(HexFieldCodec),
+						packetTemplate = role == ModbusRole.Slave ?
+							declof(layoutModbusAsciiDecodedReplyAdu) :
+							declof(layoutModbusAsciiDecodedRequestAdu)
+					]
+					dyfield adu {
+						size_t length = await layout.asyncScanTo('\r');
+						dyfield char buffer[length];
+					}
+
+					[
+						@FrameAttr,
+						ungroup
+					]
+					dyfield ModbusAsciiCrLf crlf;
+				} else  {
 					[ @AduAttr ]
 					dyfield ModbusRtuAduHdr aduHdr;
 
 					await layoutModbusPdu(layout, role);
 
 					[ @AduAttr ]
-					dyfield ModbusRtuCrc crc;
-					break;
-
-				case ModbusProtocol.Ascii:
-					if (flags & ModbusAduFlags.AsciiEncoded) {
-						[
-							backColor = ui.StdColor.PastelGreen,
-							ungroup
-						]
-						void FrameAttr;
-
-						[
-							@FrameAttr,
-							displayName = "Start",
-							formatSpec = "0x%02X"
-						]
-						dyfield char start;
-
-						[
-							backColor = ui.StdColor.PastelYellow,
-							displayName = "ADU",
-							valueText = "(Hex-encoded)",
-							codec = typeof(HexFieldCodec),
-							packetTemplate = role == ModbusRole.Slave ?
-								declof(layoutModbusAsciiDecodedReplyAdu) :
-								declof(layoutModbusAsciiDecodedRequestAdu)
-						]
-						dyfield adu {
-							size_t length = await layout.asyncScanTo('\r');
-							dyfield char buffer[length];
-						}
-
-						[
-							@FrameAttr,
-							ungroup
-						]
-						dyfield ModbusAsciiCrLf crlf;
-					} else  {
-						[ @AduAttr ]
-						dyfield ModbusRtuAduHdr aduHdr;
-
-						await layoutModbusPdu(layout, role);
-
-						[ @AduAttr ]
-						dyfield ModbusAsciiLrc lrc;
-					}
-					break;
-
-				case ModbusProtocol.Tcp:
-					[ @AduAttr ]
-					dyfield ModbusTcpAduHdr aduHdr;
-
-					await layoutModbusPdu(layout, role);
-					break;
+					dyfield ModbusAsciiLrc lrc;
 				}
+				break;
+
+			case ModbusProtocol.Tcp:
+				[ @AduAttr ]
+				dyfield ModbusTcpAduHdr aduHdr;
+
+				await layoutModbusPdu(layout, role);
+				break;
 			}
 		}
 	}
