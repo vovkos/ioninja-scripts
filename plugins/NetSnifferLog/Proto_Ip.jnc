@@ -16,7 +16,7 @@ void representIpDigest(
 	int payloadPreviewIconIdx = -1
 ) {
 	if (size < sizeof(io.IpHdr)) {
-		representation.addHyperText("\e[1nIP\e[m [INCOMPLETE]");
+		representation.addHyperText("\e[1mIP\e[m [INCOMPLETE]");
 		return;
 	}
 
