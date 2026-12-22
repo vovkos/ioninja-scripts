@@ -130,12 +130,20 @@ protected:
 
 	void colorizeBin(size_t size);
 
-	// returns the color range index or -1
+	// sets the line back color and records the color range (unless it's empty)
 
-	size_t setItemBackColor(
+	void setItemBackColor(
 		jnc.ModuleItemDecl safe* decl,
 		size_t offset,
-		size_t length
+		size_t size
+	);
+
+	// sets the line back color and reserves the color range (in pre-order);
+	// returns its index or -1; the size is set on close
+
+	size_t setGroupBackColor(
+		jnc.ModuleItemDecl safe* decl,
+		size_t offset
 	);
 
 	string_t getLinkedItemName(
@@ -317,7 +325,7 @@ jnc.DynamicLayoutSinkResult errorcode DynamicLayoutRepresenter.onGroupOpened(
 		group.m_kind = GroupKind.Skipped;
 	else {
 		group.m_kind = getGroupKind(decl);
-		group.m_colorRangeIdx = setItemBackColor(decl, offset, 0); // the length is set on close
+		group.m_colorRangeIdx = setGroupBackColor(decl, offset);
 
 		if (group.m_kind == GroupKind.Expanded) {
 			string_t name;
@@ -347,8 +355,14 @@ jnc.DynamicLayoutSinkResult errorcode DynamicLayoutRepresenter.onGroupClosed(
 	Group group = m_groupStack.m_p[i];
 	m_groupStack.remove(i);
 
-	if (group.m_colorRangeIdx != -1)
-		m_colorRangeArray.m_p[group.m_colorRangeIdx].m_length = size;
+	if (group.m_colorRangeIdx != -1) {
+		if (size)
+			m_colorRangeArray.m_p[group.m_colorRangeIdx].m_length = size;
+		else {
+			assert(group.m_colorRangeIdx == m_colorRangeArray.m_count - 1); // an empty group has only empty children
+			m_colorRangeArray.remove(group.m_colorRangeIdx);
+		}
+	}
 
 	m_indent = group.m_prevIndent;
 
@@ -419,18 +433,34 @@ void DynamicLayoutRepresenter.colorizeBin(size_t size) {
 	}
 }
 
-size_t DynamicLayoutRepresenter.setItemBackColor(
+void DynamicLayoutRepresenter.setItemBackColor(
 	jnc.ModuleItemDecl safe* decl,
 	size_t offset,
-	size_t length
+	size_t size
+) {
+	jnc.Attribute* attr = decl.findAttribute("backColor");
+	if (!attr)
+		return;
+
+	uint_t color = attr.m_value;
+	m_representation.m_lineAttr.m_backColor = color;
+	if (size) {
+		ColorRange range = { offset, size, color };
+		m_colorRangeArray.append(range);
+	}
+}
+
+size_t DynamicLayoutRepresenter.setGroupBackColor(
+	jnc.ModuleItemDecl safe* decl,
+	size_t offset
 ) {
 	jnc.Attribute* attr = decl.findAttribute("backColor");
 	if (!attr)
 		return -1;
 
 	uint_t color = attr.m_value;
-	ColorRange range = { offset, length, color };
 	m_representation.m_lineAttr.m_backColor = color;
+	ColorRange range = { offset, 0, color };
 	size_t idx = m_colorRangeArray.m_count;
 	m_colorRangeArray.append(range);
 	return idx;
