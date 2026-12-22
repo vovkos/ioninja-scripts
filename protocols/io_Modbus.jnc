@@ -529,9 +529,9 @@ string_t formatModbusRegisterValue(void const* p) {
 	return $"0x%(1;04X) (%(1;d))"(*(bigendian uint16_t const*)p);
 }
 
-// no need to make these two async -- it doesn't read any preceding data
+// async: in stream mode, the values may not have arrived yet
 
-void layoutModbusRegisters(
+async void layoutModbusRegisters(
 	jnc.DynamicLayout* layout,
 	size_t address,
 	size_t count,
@@ -563,7 +563,7 @@ void layoutModbusRegisters(
 	}
 }
 
-void layoutModbusBits(
+async void layoutModbusBits(
 	jnc.DynamicLayout* layout,
 	string_t displayName,
 	size_t address,
@@ -636,9 +636,9 @@ async void layoutModbusPdu(
 					dyfield ModbusReadReplyParams params;
 
 					if (func <= ModbusFunc.ReadDiscreteInputs)
-						layoutModbusBits(layout, bitDisplayNames[func], 0, -1, params.m_size);
+						await layoutModbusBits(layout, bitDisplayNames[func], 0, -1, params.m_size);
 					else
-						layoutModbusRegisters(layout, -1, -1, params.m_size);
+						await layoutModbusRegisters(layout, -1, -1, params.m_size);
 				}
 				break;
 
@@ -699,7 +699,7 @@ async void layoutModbusPdu(
 				if (role == ModbusRole.Master) { // request
 					[ ungroup ]
 					dyfield ModbusWriteMultipleCoilsParams params;
-					layoutModbusBits(layout, "Coils", params.m_address, params.m_count, params.m_size);
+					await layoutModbusBits(layout, "Coils", params.m_address, params.m_count, params.m_size);
 				} else // reply
 					[ ungroup ]
 					dyfield ModbusWriteMultipleReplyParams reply;
@@ -709,7 +709,7 @@ async void layoutModbusPdu(
 				if (role == ModbusRole.Master) { // request
 					[ ungroup ]
 					dyfield ModbusWriteMultipleRegistersParams params;
-					layoutModbusRegisters(layout, params.m_address, params.m_count, params.m_size);
+					await layoutModbusRegisters(layout, params.m_address, params.m_count, params.m_size);
 				} else // reply
 					[ ungroup ]
 					dyfield ModbusWriteMultipleReplyParams params;
@@ -737,11 +737,11 @@ async void layoutModbusPdu(
 				if (role == ModbusRole.Master) { // request
 					[ ungroup ]
 					dyfield ModbusReadWriteMultipleRegistersParams params;
-					layoutModbusRegisters(layout, params.m_writeAddress, params.m_writeCount, params.m_writeSize);
+					await layoutModbusRegisters(layout, params.m_writeAddress, params.m_writeCount, params.m_writeSize);
 				} else { // reply
 					[ ungroup ]
 					dyfield ModbusReadReplyParams params;
-					layoutModbusRegisters(layout, -1, -1, params.m_size);
+					await layoutModbusRegisters(layout, -1, -1, params.m_size);
 				}
 				break;
 
@@ -752,7 +752,7 @@ async void layoutModbusPdu(
 				else {
 					[ ungroup ]
 					dyfield ModbusReadFifoQueueReplyParams params;
-					layoutModbusRegisters(layout, -1, params.m_fifoCount, params.m_byteCount - sizeof(uint16_t));
+					await layoutModbusRegisters(layout, -1, params.m_fifoCount, params.m_byteCount - sizeof(uint16_t));
 				}
 				break;
 
@@ -766,11 +766,31 @@ async void layoutModbusPdu(
 	}
 }
 
+enum ModbusDigestValueKind {
+	None,
+	Registers,
+	Bits,
+}
+
+// values of a PDU digest (to be represented separately, below the header)
+
+struct ModbusDigestValues {
+	ModbusDigestValueKind m_kind;
+	string_t m_name;
+	void const* m_p;
+	size_t m_size;
+	size_t m_count;
+}
+
+// with values, the header is followed by a value count and the values go there;
+// without, the header is followed by a brief value digest
+
 void appendModbusPduDigest(
 	std.StringBuilder* digest,
 	void const* p,
 	size_t size,
-	ModbusRole role
+	ModbusRole role,
+	ModbusDigestValues* values = null
 ) {
 	jnc.DynamicLayout layout(null, p, size);
 	dylayout (layout) {
@@ -805,12 +825,18 @@ void appendModbusPduDigest(
 					digest.append($" N: %1"(params.m_count));
 			} else {
 				dyfield ModbusReadReplyParams params;
-				digest.append(' ');
 
 				if (pduHdr.m_func <= ModbusFunc.ReadDiscreteInputs)
-					digest.append(getModbusBitDigest(&params + 1, params.m_size));
+					appendModbusBitValues(
+						digest,
+						values,
+						pduHdr.m_func == ModbusFunc.ReadCoils ? "Coils" : "Inputs",
+						&params + 1,
+						params.m_size,
+						params.m_size * 8
+					);
 				else
-					digest.append(getModbusRegisterDigest(&params + 1, params.m_size));
+					appendModbusRegisterValues(digest, values, &params + 1, params.m_size);
 			}
 			break;
 
@@ -824,12 +850,12 @@ void appendModbusPduDigest(
 		case ModbusFunc.WriteMultipleRegisters:
 			if (role == ModbusRole.Master) {
 				dyfield ModbusWriteMultipleParams params;
-				digest.append($" Addr: %1 "(params.m_address));
+				digest.append($" Addr: %1"(params.m_address));
 
 				if (pduHdr.m_func == ModbusFunc.WriteMultipleCoils)
-					digest.append(getModbusBitDigest(&params + 1, params.m_size));
+					appendModbusBitValues(digest, values, "Coils", &params + 1, params.m_size, params.m_count);
 				else
-					digest.append(getModbusRegisterDigest(&params + 1, params.m_size));
+					appendModbusRegisterValues(digest, values, &params + 1, params.m_size);
 			} else {
 				dyfield ModbusWriteMultipleReplyParams params;
 				digest.append($" Addr: %1 N: %2"(params.m_address, params.m_count));
@@ -849,16 +875,29 @@ void appendModbusPduDigest(
 		case ModbusFunc.ReadWriteMultipleRegisters:
 			if (role == ModbusRole.Master) {
 				dyfield ModbusReadWriteMultipleRegistersParams params;
-				digest.append(
-					$" Addr: %1/%2 "(
-					params.m_readAddress,
-					params.m_writeAddress
-				));
-				digest.append(getModbusRegisterDigest(&params + 1, params.m_writeSize));
+				if (values)
+					digest.append($" Read: %1 N: %2 Write: %3"(
+						params.m_readAddress,
+						params.m_readCount,
+						params.m_writeAddress
+					));
+				else
+					digest.append($" Addr: %1/%2"(
+						params.m_readAddress,
+						params.m_writeAddress
+					));
+
+				appendModbusRegisterValues(digest, values, &params + 1, params.m_writeSize);
 			} else {
 				dyfield ModbusReadReplyParams params;
-				digest.append(' ');
-				digest.append(getModbusRegisterDigest(&params + 1, params.m_size));
+				appendModbusRegisterValues(digest, values, &params + 1, params.m_size);
+			}
+			break;
+
+		case ModbusFunc.ReadFifoQueue:
+			if (role == ModbusRole.Slave && values) {
+				dyfield ModbusReadFifoQueueReplyParams params;
+				appendModbusRegisterValues(digest, values, &params + 1, params.m_byteCount - sizeof(uint16_t));
 			}
 			break;
 
@@ -869,7 +908,6 @@ void appendModbusPduDigest(
 		case ModbusFunc.ReportServerId:
 		case ModbusFunc.ReadFileRecord:
 		case ModbusFunc.WriteFileRecord:
-		case ModbusFunc.ReadFifoQueue:
 		case ModbusFunc.EncapsulatedInterface:
 			break; // not yet
 		}
@@ -1119,19 +1157,28 @@ string_t getModbusAduDigest(
 	size_t size,
 	jnc.ModuleItemDecl* decl
 ) {
+	std.StringBuilder digest;
+	appendModbusAduDigest(digest, p, size, decl.findAttributeValue("protocol"), decl.findAttributeValue("role"));
+	return digest.detachString();
+}
+
+void appendModbusAduDigest(
+	std.StringBuilder* digest,
+	void const* p,
+	size_t size,
+	ModbusProtocol protocol,
+	ModbusRole role,
+	ModbusDigestValues* values = null
+) {
 	static string_t arrows[] = {
 		"\u2190", // left arrow
 		"\u2192", // right arrow
 	}
 
-	ModbusProtocol protocol = decl.findAttributeValue("protocol");
-	ModbusRole role = decl.findAttributeValue("role");
-	std.StringBuilder digest;
-
 	switch (protocol) {
 	case ModbusProtocol.Rtu:
 		ModbusRtuAduHdr const* aduHdr = (ModbusRtuAduHdr const*)p;
-		digest := $"Dev: %1 %2 "(aduHdr.m_deviceAddress, arrows[role]);
+		digest.append($"Dev: %1 %2 "(aduHdr.m_deviceAddress, arrows[role]));
 
 		size -= sizeof(uint16_t); // minus CRC
 
@@ -1139,7 +1186,8 @@ string_t getModbusAduDigest(
 			digest,
 			p + sizeof(ModbusRtuAduHdr),
 			size - sizeof(ModbusRtuAduHdr),
-			role
+			role,
+			values
 		);
 
 		uint16_t const* crc = (uint16_t const*)(p + size);
@@ -1150,7 +1198,7 @@ string_t getModbusAduDigest(
 
 	case ModbusProtocol.Ascii:
 		ModbusRtuAduHdr const* aduHdr = (ModbusRtuAduHdr const*)p;
-		digest := $"Dev: %1 %2 "(aduHdr.m_deviceAddress, arrows[role]);
+		digest.append($"Dev: %1 %2 "(aduHdr.m_deviceAddress, arrows[role]));
 
 		size -= sizeof(uint8_t); // minus LRC
 
@@ -1158,7 +1206,8 @@ string_t getModbusAduDigest(
 			digest,
 			p + sizeof(ModbusRtuAduHdr),
 			size - sizeof(ModbusRtuAduHdr),
-			role
+			role,
+			values
 		);
 
 		uint8_t const* checksum = (uint8_t const*)(p + size);
@@ -1169,23 +1218,22 @@ string_t getModbusAduDigest(
 
 	case ModbusProtocol.Tcp:
 		ModbusTcpAduHdr const* aduHdr = (ModbusTcpAduHdr const*)p;
-		digest := $"TID: %1 Dev: %2 %3 "(
+		digest.append($"TID: %1 Dev: %2 %3 "(
 			aduHdr.m_transactionId,
 			aduHdr.m_deviceAddress,
 			arrows[role]
-		);
+		));
 
 		appendModbusPduDigest(
 			digest,
 			p + sizeof(ModbusTcpAduHdr),
 			size - sizeof(ModbusTcpAduHdr),
-			role
+			role,
+			values
 		);
 
 		break;
 	}
-
-	return digest.detachString();
 }
 
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
@@ -1222,24 +1270,77 @@ string_t getModbusRegisterDigest(
 }
 
 string_t getModbusBitDigest(
-	void const* p,
+	void const* p0,
 	size_t size
 ) {
-	if (!size)
+	size_t count0 = size * 8;
+	size_t count = count0 < ModbusDigestValueCount ? count0 : ModbusDigestValueCount;
+	if (!count)
 		return "{ }";
 
-	size_t count0 = size * 8;
+	uint8_t const* p = (uint8_t const*)p0;
 
 	std.StringBuilder digest;
 	digest.append('{');
+	for (size_t i = 0; i < count; i++)
+		digest.append($" %d,"((p[i / 8] >> (i % 8)) & 1));
 
-	uchar_t x = *(uchar_t const*)p;
-	uchar_t mask = 1;
-	for (size_t i = 0; i < ModbusDigestValueCount; i++, x >>= 1)
-		digest.append($" %d,"(x & 1));
+	if (count0 > count)
+		digest.append(" ... }");
+	else {
+		digest.chop(1);
+		digest.append(" }");
+	}
 
-	digest.append(" ... }");
 	return digest.detachString();
+}
+
+void appendModbusRegisterValues(
+	std.StringBuilder* digest,
+	ModbusDigestValues* values,
+	void const* p,
+	size_t size
+) {
+	if (!values) {
+		digest.append(' ');
+		digest.append(getModbusRegisterDigest(p, size));
+		return;
+	}
+
+	size_t count = size / sizeof(uint16_t);
+	digest.append($" N: %1"(count));
+
+	values.m_kind = ModbusDigestValueKind.Registers;
+	values.m_name = "Registers";
+	values.m_p = p;
+	values.m_size = size;
+	values.m_count = count;
+}
+
+void appendModbusBitValues(
+	std.StringBuilder* digest,
+	ModbusDigestValues* values,
+	string_t name,
+	void const* p,
+	size_t size,
+	size_t count
+) {
+	if (!values) {
+		digest.append(' ');
+		digest.append(getModbusBitDigest(p, size));
+		return;
+	}
+
+	if (count > size * 8)
+		count = size * 8;
+
+	digest.append($" N: %1"(count));
+
+	values.m_kind = ModbusDigestValueKind.Bits;
+	values.m_name = name;
+	values.m_p = p;
+	values.m_size = size;
+	values.m_count = count;
 }
 
 //..............................................................................

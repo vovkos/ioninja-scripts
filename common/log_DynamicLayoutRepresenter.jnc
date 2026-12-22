@@ -13,6 +13,10 @@ enum DynamicLayoutBinPartCode {
 	Raw,        // raw block following the dynamic layout representation (+1 per codec nesting level)
 }
 
+bitflag enum DynamicLayoutRepresenterFlags {
+	NoRootFold, // the level-0 "root" group is never folded (e.g., in the detail pane)
+}
+
 //..............................................................................
 
 // represents a dynamic layout as it's being laid out; the caller adds the raw bin afterwards:
@@ -28,15 +32,17 @@ protected:
 		Expanded,  // header written on open (with a deferred bin link); children represented
 		Ungrouped, // no header; children represented at the same indent
 		Collapsed, // children skipped; header with the digest written on close
-		Binary,    // children skipped; header and bin written on close
-		Encoded,   // children skipped; header and the decoded layout written on close
+		Binary,    // children skipped; header and bin (or the decoded layout, with a codec) written on close
 		Skipped,   // nested in a skipped group
 	}
 
 	struct Group {
 		GroupKind m_kind;
-		uint_t m_binLinkId;      // Expanded non-root groups only, -1 otherwise
-		size_t m_colorRangeIdx;  // -1 if no backColor
+		bool m_isRoot;              // a level-0 group with the "root" attribute (wraps the entire message)
+		jnc.ClassType* m_codecType; // the "codec" attribute (an encoded Binary group), or null
+		uint_t m_foldFlag;          // 0 for the root with NoRootFold
+		uint_t m_binLinkId;         // Expanded non-root groups only, -1 otherwise
+		size_t m_colorRangeIdx;     // -1 if no backColor
 		uint_t m_prevBackColor;
 		string_t m_prevIndent;
 	}
@@ -52,6 +58,7 @@ protected:
 protected:
 	Representation* m_representation;
 	uint_t m_foldFlags;
+	DynamicLayoutRepresenterFlags m_flags;
 	uint_t m_binPartCode; // DynamicLayoutBinPartCode.Raw + 0, 1, ...
 	string_t m_indent;
 	stdt.Array<Group> m_groupStack;
@@ -64,6 +71,7 @@ public:
 	construct(
 		Representation* representation,
 		uint_t foldFlags,
+		DynamicLayoutRepresenterFlags flags = 0,
 		uint_t binPartCode = DynamicLayoutBinPartCode.Raw,
 		string_t indent = null
 	);
@@ -126,7 +134,11 @@ protected:
 		return m_groupStack.m_count && m_groupStack.m_p[m_groupStack.m_count - 1].m_kind >= GroupKind.Collapsed;
 	}
 
-	GroupKind getGroupKind(jnc.ModuleItemDecl safe* decl);
+	GroupKind getGroupKind(
+		jnc.ModuleItemDecl safe* decl,
+		uint_t foldFlag,
+		jnc.ClassType* codecType
+	);
 
 	void colorizeBin(size_t size);
 
@@ -156,6 +168,7 @@ protected:
 
 	bool representGroupHeader(
 		jnc.ModuleItemDecl safe* decl,
+		uint_t foldFlag,
 		string_t name, // linked
 		void const* p,
 		size_t size,
@@ -166,6 +179,17 @@ protected:
 
 	bool representBinary(
 		jnc.ModuleItemDecl safe* decl,
+		size_t offset,
+		void const* p,
+		size_t size,
+		string_t indent
+	);
+
+	// a binary item: the bin, or the decoded layout (with a codec)
+
+	void representBinaryBlock(
+		jnc.ModuleItemDecl safe* decl,
+		jnc.ClassType* codecType,
 		size_t offset,
 		void const* p,
 		size_t size,
@@ -214,11 +238,13 @@ protected:
 DynamicLayoutRepresenter.construct(
 	Representation* representation,
 	uint_t foldFlags,
+	DynamicLayoutRepresenterFlags flags,
 	uint_t binPartCode,
 	string_t indent
 ) {
 	m_representation = representation;
 	m_foldFlags = foldFlags;
+	m_flags = flags;
 	m_binPartCode = binPartCode;
 	m_indent = indent;
 }
@@ -316,6 +342,9 @@ jnc.DynamicLayoutSinkResult errorcode DynamicLayoutRepresenter.onGroupOpened(
 	size_t offset
 ) {
 	Group group;
+	group.m_isRoot = false;
+	group.m_codecType = null;
+	group.m_foldFlag = 0;
 	group.m_binLinkId = -1;
 	group.m_colorRangeIdx = -1;
 	group.m_prevBackColor = m_representation.m_lineAttr.m_backColor;
@@ -324,20 +353,31 @@ jnc.DynamicLayoutSinkResult errorcode DynamicLayoutRepresenter.onGroupOpened(
 	if (isSkipping())
 		group.m_kind = GroupKind.Skipped;
 	else {
-		group.m_kind = getGroupKind(decl);
+		group.m_isRoot = !m_groupStack.m_count && decl.findAttribute("root");
+		if (!group.m_isRoot || !(m_flags & DynamicLayoutRepresenterFlags.NoRootFold))
+			group.m_foldFlag = decl.findAttributeValue("foldFlag");
+
+		group.m_codecType = findCodecType(decl);
+		group.m_kind = getGroupKind(decl, group.m_foldFlag, group.m_codecType);
 		group.m_colorRangeIdx = setGroupBackColor(decl, offset);
 
 		if (group.m_kind == GroupKind.Expanded) {
 			string_t name;
-			if (decl.findAttribute("root"))
+			if (group.m_isRoot)
 				name = getDisplayName(decl);
 			else {
 				group.m_binLinkId = m_representation.allocateBinLinkId();
 				name = $"%1%2"(getDeferredBinLink(m_binPartCode, offset, group.m_binLinkId), getDisplayName(decl));
 			}
 
-			representGroupHeader(decl, name, null, 0, m_indent);
-			m_indent += "    ";
+			representGroupHeader(decl, group.m_foldFlag, name, null, 0, m_indent);
+
+			// children go 4 chars in: past the "[-] " of a foldable header, that's in line with its name;
+			// an unfoldable root has no "[-] ", so its children stay in line with its name without it
+			// (nested unfoldable groups still indent their children, to show the nesting)
+
+			if (!group.m_isRoot || group.m_foldFlag)
+				m_indent += "    ";
 		}
 	}
 
@@ -375,8 +415,10 @@ jnc.DynamicLayoutSinkResult errorcode DynamicLayoutRepresenter.onGroupClosed(
 		break;
 
 	case GroupKind.Collapsed:
-		representGroupHeader(decl, getLinkedItemName(decl, offset, size), p, size, m_indent);
-		if (decl.findAttribute("root")) {
+		if (!group.m_isRoot)
+			representGroupHeader(decl, group.m_foldFlag, getLinkedItemName(decl, offset, size), p, size, m_indent);
+		else {
+			representGroupHeader(decl, group.m_foldFlag, getDisplayName(decl), p, size, m_indent); // no bin link
 			m_isCollapsed = true;
 			result = jnc.DynamicLayoutSinkResult.Stop;
 		}
@@ -384,8 +426,7 @@ jnc.DynamicLayoutSinkResult errorcode DynamicLayoutRepresenter.onGroupClosed(
 		break;
 
 	case GroupKind.Binary:
-	case GroupKind.Encoded:
-		representBinary(decl, offset, p, size, m_indent);
+		representBinaryBlock(decl, group.m_codecType, offset, p, size, m_indent);
 		break;
 	}
 
@@ -393,20 +434,19 @@ jnc.DynamicLayoutSinkResult errorcode DynamicLayoutRepresenter.onGroupClosed(
 	return result;
 }
 
-DynamicLayoutRepresenter.GroupKind DynamicLayoutRepresenter.getGroupKind(jnc.ModuleItemDecl safe* decl) {
-	bool isEncoded = findCodecType(decl) != null;
-	bool isBinary = !isEncoded && decl.findAttribute("binary");
-	if (!isEncoded && !isBinary && decl.findAttribute("ungroup"))
+DynamicLayoutRepresenter.GroupKind DynamicLayoutRepresenter.getGroupKind(
+	jnc.ModuleItemDecl safe* decl,
+	uint_t foldFlag,
+	jnc.ClassType* codecType
+) {
+	bool isBinary = codecType || decl.findAttribute("binary");
+	if (!isBinary && decl.findAttribute("ungroup"))
 		return GroupKind.Ungrouped;
 
-	uint_t foldFlag = decl.findAttributeValue("foldFlag");
 	if (foldFlag && !(m_foldFlags & foldFlag))
 		return GroupKind.Collapsed;
 
-	return
-		isEncoded ? GroupKind.Encoded :
-		isBinary ? GroupKind.Binary :
-		GroupKind.Expanded;
+	return isBinary ? GroupKind.Binary : GroupKind.Expanded;
 }
 
 void DynamicLayoutRepresenter.colorizeBin(size_t size) {
@@ -471,22 +511,17 @@ string_t DynamicLayoutRepresenter.getLinkedItemName(
 	size_t offset,
 	size_t size
 ) {
-	string_t name = getDisplayName(decl);
-	if (decl.findAttribute("root")) // don't add bin links to root groups
-		return name;
-
-	return $"%1%2"(getBinLink(m_binPartCode, offset, size), name);
+	return $"%1%2"(getBinLink(m_binPartCode, offset, size), getDisplayName(decl));
 }
 
 bool DynamicLayoutRepresenter.representGroupHeader(
 	jnc.ModuleItemDecl safe* decl,
+	uint_t foldFlag,
 	string_t name,
 	void const* p,
 	size_t size,
 	string_t indent
 ) {
-	uint_t foldFlag = decl.findAttributeValue("foldFlag");
-
 	// always add \t to preserve the name-value table column position
 
 	if (!foldFlag)
@@ -530,15 +565,25 @@ bool DynamicLayoutRepresenter.representBinary(
 	if (!codecType && !decl.findAttribute("binary"))
 		return false;
 
-	if (!representGroupHeader(decl, getLinkedItemName(decl, offset, size), p, size, indent))
-		return true;
+	representBinaryBlock(decl, codecType, offset, p, size, indent);
+	return true;
+}
+
+void DynamicLayoutRepresenter.representBinaryBlock(
+	jnc.ModuleItemDecl safe* decl,
+	jnc.ClassType* codecType,
+	size_t offset,
+	void const* p,
+	size_t size,
+	string_t indent
+) {
+	if (!representGroupHeader(decl, decl.findAttributeValue("foldFlag"), getLinkedItemName(decl, offset, size), p, size, indent))
+		return;
 
 	if (codecType)
 		representEncoded(decl, codecType, p, size, indent);
 	else
 		m_representation.addBin(DynamicLayoutBinPartCode.Binary, p, size);
-
-	return true;
 }
 
 void DynamicLayoutRepresenter.representEncoded(
@@ -561,7 +606,7 @@ void DynamicLayoutRepresenter.representEncoded(
 		return;
 	}
 
-	DynamicLayoutRepresenter subRepresenter(m_representation, m_foldFlags, m_binPartCode + 1, indent + "    ");
+	DynamicLayoutRepresenter subRepresenter(m_representation, m_foldFlags, m_flags, m_binPartCode + 1, indent + "    ");
 	jnc.DynamicLayout subLayout(subRepresenter, buffer.m_p, buffer.m_size);
 	layoutFunc(subLayout);
 	subRepresenter.addRawBin(subLayout.m_p, subLayout.m_size);
@@ -595,7 +640,7 @@ void DynamicLayoutRepresenter.representArray(
 			return;
 		}
 
-		if (!representGroupHeader(decl, getLinkedItemName(decl, offset, arraySize), p, arraySize, indent))
+		if (!representGroupHeader(decl, decl.findAttributeValue("foldFlag"), getLinkedItemName(decl, offset, arraySize), p, arraySize, indent))
 			return;
 
 		indent += "    ";
@@ -699,7 +744,7 @@ void DynamicLayoutRepresenter.representField(
 		jnc.DerivableType* derivableType = dynamic (jnc.DerivableType*)type;
 		if (decl.findAttribute("ungroup"))
 			representFields(derivableType, offset, p, indent);
-		else if (representGroupHeader(decl, getLinkedItemName(decl, offset, type.m_size), p, type.m_size, indent))
+		else if (representGroupHeader(decl, decl.findAttributeValue("foldFlag"), getLinkedItemName(decl, offset, type.m_size), p, type.m_size, indent))
 			representFields(derivableType, offset, p, indent + "    ");
 	} else {
 		string_t value = getValueString(

@@ -23,9 +23,21 @@ ModbusLogRepresenter.jnc
 [records]
 
 01da92357a7ca801  # ParseError
-81da92357a7ca802  # Packet_rtu_master
-81da92357a7ca803  # Packet_rtu_slave
-81da92357a7ca804  # Packet_ascii_master
-81da92357a7ca805  # Packet_ascii_slave
-81da92357a7ca806  # Packet_tcp_master
-81da92357a7ca807  # Packet_tcp_slave
+81da92357a7ca802  # Packet_rtu_master_0
+81da92357a7ca803  # Packet_rtu_slave_0
+81da92357a7ca804  # Packet_ascii_master_0
+81da92357a7ca805  # Packet_ascii_slave_0
+81da92357a7ca806  # Packet_tcp_master_0
+81da92357a7ca807  # Packet_tcp_slave_0
+01da92357a7ca808  # Packet_rtu_master
+01da92357a7ca809  # Packet_rtu_slave
+01da92357a7ca80a  # Packet_ascii_master
+01da92357a7ca80b  # Packet_ascii_slave
+01da92357a7ca80c  # Packet_tcp_master
+01da92357a7ca80d  # Packet_tcp_slave
+81da92357a7ca80e  # PacketDetails_rtu_master
+81da92357a7ca80f  # PacketDetails_rtu_slave
+81da92357a7ca810  # PacketDetails_ascii_master
+81da92357a7ca811  # PacketDetails_ascii_slave
+81da92357a7ca812  # PacketDetails_tcp_master
+81da92357a7ca813  # PacketDetails_tcp_slave
