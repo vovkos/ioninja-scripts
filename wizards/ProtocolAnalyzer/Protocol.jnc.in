@@ -3,6 +3,8 @@
 // $(pluginName) protocol definitions
 //
 
+import "std_String.jnc"
+
 pragma(Alignment, 1)
 
 //..............................................................................
@@ -100,6 +102,7 @@ async void layout$(protocol)(jnc.DynamicLayout* layout) {
 	[
 		displayName = "Payload",
 		backColor = ui.StdColor.PastelYellow,
+		digestFunc = get$(protocol)PayloadDigest,
 		foldFlag = 2,
 		binary
 	]
@@ -171,6 +174,13 @@ async void layout$(protocol)(jnc.DynamicLayout* layout) {
 			}
 		}
 	}
+}
+
+string_t get$(protocol)PayloadDigest(
+	void const* p,
+	size_t size
+) {
+	return $"%1 bytes"(size);
 }
 
 string_t get$(protocol)Digest(

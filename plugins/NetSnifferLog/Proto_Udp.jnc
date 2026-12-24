@@ -61,7 +61,7 @@ void representUdpDigest(
 	}
 
 	representation.addHyperText(formatUdpDigest(udpHdr, srcString, dstString));
-	representPayloadPreview(representation, p, size, payloadPreviewIconIdx);
+	log.representPayloadPreview(representation, p, size, payloadPreviewIconIdx);
 }
 
 string_t formatUdpDigest(

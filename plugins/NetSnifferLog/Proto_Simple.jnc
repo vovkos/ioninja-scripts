@@ -61,7 +61,7 @@ void representSimpleProtoDigest(
 
 	size_t typeSize = type.m_size;
 	if (size > typeSize)
-		representPayloadPreview(
+		log.representPayloadPreview(
 			representation,
 			p + typeSize,
 			size - typeSize,

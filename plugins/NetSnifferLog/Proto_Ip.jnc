@@ -33,7 +33,7 @@ void representIpDigest(
 
 	if ((ipHdr.m_flags & io.IpFlags.Mf) || ipHdr.m_fragmentOffset) {
 		representation.addHyperText(formatIpDigest(ipHdr, " [FRAGMENTED]"));
-		representPayloadPreview(representation, p, size, payloadPreviewIconIdx);
+		log.representPayloadPreview(representation, p, size, payloadPreviewIconIdx);
 		return;
 	}
 
@@ -77,7 +77,7 @@ void representIpDigest(
 
 	default:
 		representation.addHyperText(formatIpDigest(ipHdr));
-		representPayloadPreview(representation, p, size, payloadPreviewIconIdx);
+		log.representPayloadPreview(representation, p, size, payloadPreviewIconIdx);
 	}
 }
 

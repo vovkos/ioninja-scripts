@@ -9,9 +9,9 @@ import "io_NetworkAdapter.jnc"
 import "io_Mdns.jnc"
 import "doc_PluginHost.jnc"
 import "sys_Timer.jnc"
-import "std_Array.jnc"
 import "std_Buffer.jnc"
 import "std_HashTable.jnc"
+import "stdt_Array.jnc"
 
 namespace iox {
 
@@ -36,7 +36,7 @@ public:
 		string_t m_hostName;     // SRV target
 		uint16_t m_port;         // SRV port
 		io.SocketAddress m_address; // the responder (reachable via this adapter); port = m_port
-		std.Array m_txtArray;    // string_t entries
+		stdt.Array<string_t> m_txtArray;
 		size_t m_socketIndex;    // the adapter query socket it arrived on
 
 		// keys are case-insensitive; returns null if not found
@@ -55,7 +55,7 @@ protected:
 
 protected:
 	doc.PluginHost* m_pluginHost;
-	std.Array m_socketArray;
+	stdt.Array<QuerySocket*> m_socketArray;
 	std.StringHashTable m_serviceSet; // instance name + address -> true
 	std.StringHashTableIgnoreCase m_queryNameMap; // service name -> as queried
 	sys.Timer m_timer;
@@ -296,7 +296,7 @@ void MdnsBrowser.processReply(
 	io.DnsRecordCollector* collector = new io.DnsRecordCollector;
 	io.collectMdnsRecords(collector, p, size); // a malformed tail is ignored
 
-	std.Array const* recordArray = collector.m_recordArray;
+	stdt.Array<io.DnsRecord const*> const* recordArray = collector.m_recordArray;
 	for (size_t i = 0; i < recordArray.m_count; i++) {
 		io.DnsRecord const* ptr = recordArray.m_p[i];
 		if (ptr.m_section == io.DnsRecordSection.Question || ptr.m_type != io.DnsType.PTR)

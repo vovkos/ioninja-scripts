@@ -56,6 +56,13 @@ value       = represent$(protocol)Log
 rebuildOn   = protocol
 
 [variable]
+id          = logDetailizerFunc
+name        = "Log Detailizer Function"
+readOnly    = true
+value       = detailize$(protocol)Log
+rebuildOn   = protocol
+
+[variable]
 id          = layerFile
 name        = "Layer File"
 readOnly    = true

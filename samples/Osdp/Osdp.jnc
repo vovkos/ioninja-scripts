@@ -57,7 +57,13 @@ struct OsdpHdr {
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 struct OsdpScbHdr {
+	[ displayName = "SCB length" ]
 	uchar_t m_length;
+
+	[
+		displayName = "SCB type",
+		formatSpec = "0x%02X"
+	]
 	uchar_t m_type;
 }
 
@@ -132,6 +138,115 @@ struct OsdpCrc {
 		formatSpec  = "0x%04X"
 	]
 	uint16_t m_crc;
+}
+
+struct OsdpChecksum {
+	[
+		displayName = "Checksum",
+		formatSpec  = "0x%02X"
+	]
+	uint8_t m_checksum;
+}
+
+//..............................................................................
+
+// shared by the log representer and the packet template
+
+[
+	packetTemplate,
+	displayName = "OSDP",
+	fixedSize
+]
+void layoutOsdpPacket(jnc.DynamicLayout* layout) {
+	[
+		backColor = ui.StdColor.PastelPurple,
+		ungroup
+	]
+	void HdrAttr;
+
+	[
+		backColor = ui.StdColor.PastelYellow,
+		digestFunc = getOsdpDataDigest,
+		foldFlag = 2,
+		binary
+	]
+	void DataAttr;
+
+	dylayout (layout) {
+		[
+			displayName = "OSDP",
+			displayNameAttr = "\e[1m",
+			backColor = ui.StdColor.PastelGray,
+			digestFunc = getOsdpDigest,
+			foldFlag = 1,
+			root
+		]
+		dyfield osdp {
+			[ @HdrAttr ]
+			dyfield OsdpHdr hdr;
+
+			if (hdr.m_ctrl & OsdpCtrl.Scb) {
+				[ @HdrAttr ]
+				dyfield OsdpScbHdr scbHdr;
+
+				if (scbHdr.m_length > sizeof(OsdpScbHdr))
+					[
+						@DataAttr,
+						displayName = "SCB data"
+					]
+					dyfield char scbData[scbHdr.m_length - sizeof(OsdpScbHdr)];
+			}
+
+			[
+				backColor = ui.StdColor.PastelBlue,
+				ungroup
+			]
+			dyfield OsdpCmdReply cmdReply;
+
+			size_t trailerSize = getOsdpTrailerSize(&hdr);
+			if (layout.m_size + trailerSize < hdr.m_length)
+				[
+					@DataAttr,
+					displayName = "Data"
+				]
+				dyfield char data[hdr.m_length - trailerSize - layout.m_size];
+
+			if (hdr.m_ctrl & OsdpCtrl.Crc)
+				[ @HdrAttr ]
+				dyfield OsdpCrc crc;
+			else
+				[ @HdrAttr ]
+				dyfield OsdpChecksum checksum;
+		}
+	}
+}
+
+size_t getOsdpTrailerSize(OsdpHdr const* hdr) {
+	return (hdr.m_ctrl & OsdpCtrl.Crc) ? sizeof(OsdpCrc) : sizeof(OsdpChecksum);
+}
+
+OsdpCmdReply const* getOsdpCmdReply(OsdpHdr const* hdr) {
+	void const* p = hdr + 1;
+	return (OsdpCmdReply const*)((hdr.m_ctrl & OsdpCtrl.Scb) ? p + ((OsdpScbHdr const*)p).m_length : p);
+}
+
+string_t getOsdpDigest(
+	void const* p,
+	size_t size
+) {
+	OsdpHdr const* hdr = (OsdpHdr const*)p;
+	return $"%1 %2 \e[34m%3\e[m"(
+		typeof(OsdpCmdReplyCode).getValueName(getOsdpCmdReply(hdr).m_code, "0x%02X"),
+		hdr.m_direction ? "\u2190" : "\u2192",
+		hdr.m_address
+	);
+}
+
+string_t getOsdpDataDigest(
+	void const* p,
+	size_t size
+) {
+	return $"%1 bytes"(size);
 }
 
 //..............................................................................

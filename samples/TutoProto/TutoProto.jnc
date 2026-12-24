@@ -3,26 +3,13 @@
 // TutoProto structs & constants
 //
 
+import "std_String.jnc"
+
+pragma(Alignment, 1);
+
 enum TutoProtoCommand: uint8_t {
-	[
-		getReplyDigest = getTutoProtoReplyDigest_GetVersion,
-		representReply = representTutoProtoReply_GetVersion
-		// command has no params
-	]
-	GetVersion,
-
-	[
-		getCommandDigest = getTutoProtoCommandDigest_Read,
-		getReplyDigest = getTutoProtoReplyDigest_Read,
-		representCommand = representTutoProtoCommand_Read,
-		representReply = representTutoProtoReply_Read
-	]
+	GetVersion, // command has no params
 	Read,
-
-	[
-		getCommandDigest = getTutoProtoCommandDigest_Write,
-		representCommand = representTutoProtoCommand_Write
-	]
 	Write,
 }
 
@@ -102,6 +89,113 @@ string_t formatErrno(void const* p) {
 	error.m_guid = std.g_errnoGuid;
 	error.m_code = *(bigendian int const*)p;
 	return error.m_description;
+}
+
+//..............................................................................
+
+// shared by the log representer and the packet template
+
+[
+	packetTemplate,
+	displayName = "TutoProto",
+	fixedSize
+]
+void layoutTutoProtoPacket(jnc.DynamicLayout* layout) {
+	[
+		backColor = ui.StdColor.PastelBlue,
+		ungroup
+	]
+	void ParamsAttr;
+
+	dylayout (layout) {
+		[
+			displayName = "TutoProto",
+			displayNameAttr = "\e[1m",
+			backColor = ui.StdColor.PastelGray,
+			digestFunc = getTutoProtoDigest,
+			foldFlag = 1,
+			root
+		]
+		dyfield packet {
+			[
+				backColor = ui.StdColor.PastelPurple,
+				ungroup
+			]
+			dyfield TutoProtoHdr hdr;
+
+			if (hdr.m_flags & TutoProtoFlags.Error)
+				[ @ParamsAttr ]
+				dyfield TutoProtoError error;
+			else if (hdr.m_flags & TutoProtoFlags.Reply) {
+				if (hdr.m_command == TutoProtoCommand.GetVersion)
+					[ @ParamsAttr ]
+					dyfield TutoProtoVersion version;
+			} else if (hdr.m_command == TutoProtoCommand.Read || hdr.m_command == TutoProtoCommand.Write)
+				[ @ParamsAttr ]
+				dyfield TutoProtoRange range;
+
+			if (layout.m_size < hdr.m_size) // the rest of the packet
+				[
+					displayName = "Payload",
+					backColor = ui.StdColor.PastelYellow,
+					digestFunc = getTutoProtoPayloadDigest,
+					foldFlag = 2,
+					binary
+				]
+				dyfield char payload[hdr.m_size - layout.m_size];
+		}
+	}
+}
+
+string_t getTutoProtoDigest(
+	void const* p,
+	size_t size
+) {
+	std.StringBuilder digest;
+	bool result = try appendTutoProtoDigest(digest, p, size);
+	if (!result)
+		digest.append("[ \e[31mINVALID\e[m ]");
+
+	return digest.detachString();
+}
+
+void appendTutoProtoDigest(
+	std.StringBuilder* digest,
+	void const* p,
+	size_t size
+) {
+	jnc.DynamicLayout layout(null, p, size);
+	dylayout (layout) {
+		dyfield TutoProtoHdr hdr;
+		digest.append($"%1 %2 "(
+			typeof(TutoProtoCommand).getValueName(hdr.m_command, "%d"),
+			(hdr.m_flags & TutoProtoFlags.Reply) ? "reply" : "command"
+		));
+
+		if (hdr.m_flags & TutoProtoFlags.Error) {
+			dyfield TutoProtoError error;
+			digest.append(formatErrno(&error.m_errno));
+		} else if (!(hdr.m_flags & TutoProtoFlags.Reply)) {
+			if (hdr.m_command == TutoProtoCommand.Read || hdr.m_command == TutoProtoCommand.Write) {
+				dyfield TutoProtoRange range;
+				if (hdr.m_command == TutoProtoCommand.Write && size - layout.m_size < range.m_length)
+					throw "TutoProto payload is incomplete";
+
+				digest.append($"@%04X (%d bytes)"(range.m_offset, range.m_length));
+			}
+		} else if (hdr.m_command == TutoProtoCommand.GetVersion) {
+			dyfield TutoProtoVersion version;
+			digest.append($"%1.%2.%3"(version.m_major, version.m_minor, version.m_patch));
+		} else if (hdr.m_command == TutoProtoCommand.Read)
+			digest.append($"%1 bytes"(size - sizeof(TutoProtoHdr)));
+	}
+}
+
+string_t getTutoProtoPayloadDigest(
+	void const* p,
+	size_t size
+) {
+	return $"%1 bytes"(size);
 }
 
 //..............................................................................

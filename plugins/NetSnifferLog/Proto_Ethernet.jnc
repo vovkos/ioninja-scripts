@@ -51,7 +51,7 @@ void representEthernetDigest(
 				)
 			);
 
-		representPayloadPreview(representation, p, size, payloadPreviewIconIdx);
+		log.representPayloadPreview(representation, p, size, payloadPreviewIconIdx);
 	}
 }
 

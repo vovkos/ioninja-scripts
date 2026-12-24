@@ -28,7 +28,7 @@ void representRawDigest(
 
 	default:
 		representation.addHyperText($"\e[1mRAW\e[m IP version: \e[34m%d"(hdr.m_version));
-		representPayloadPreview(representation, p, size, payloadPreviewIconIdx);
+		log.representPayloadPreview(representation, p, size, payloadPreviewIconIdx);
 	}
 }
 

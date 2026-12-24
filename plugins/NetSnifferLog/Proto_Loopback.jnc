@@ -33,7 +33,7 @@ void representLoopbackDigest(
 
 	default:
 		representation.addHyperText($"\e[1mLOOPBACK\e[m family: \e[34m0x%x"(family));
-		representPayloadPreview(representation, p, size, payloadPreviewIconIdx);
+		log.representPayloadPreview(representation, p, size, payloadPreviewIconIdx);
 	}
 }
 

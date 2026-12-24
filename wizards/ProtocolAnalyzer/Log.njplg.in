@@ -11,7 +11,9 @@ guid        = $(pluginGuid)
 icon        = images/plugin.png
 small-icon  = images/plugin-16x16.png
 
-log-representer-func = $(logRepresenterFunc)
+log-representer-func  = $(logRepresenterFunc)
+log-detailizer-func   = $(logDetailizerFunc)
+log-detail-fold-flags = 0x7f # details expanded by default
 
 [scripts]
 
@@ -21,5 +23,7 @@ $(logRepresenterFile)
 [records]
 
 $(getLogRecordCode(0)) # ParseError
-$(getLogRecordCode(0x8000000000000001)) # TxPacket
-$(getLogRecordCode(0x8000000000000002)) # RxPacket
+$(getLogRecordCode(1)) # TxPacket
+$(getLogRecordCode(2)) # RxPacket
+$(getLogRecordCode(0x8000000000000003)) # TxPacketDetails
+$(getLogRecordCode(0x8000000000000004)) # RxPacketDetails

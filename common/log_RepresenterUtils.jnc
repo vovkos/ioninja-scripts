@@ -1,5 +1,3 @@
-import "ias_FieldCodec.jnc"
-
 namespace log {
 
 //..............................................................................
@@ -22,12 +20,14 @@ string_t stdIndexToString(size_t index) {
 
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
+// bin links extend until \e^) or the end of line
+
 string_t getBinLink(
 	uint_t partCode,
 	size_t offset,
 	size_t size
 ) {
-	return $"\e^!%1,%2,%3\e\\"(partCode, offset, size);
+	return $"\e^(!%1,%2,%3\e\\"(partCode, offset, size);
 }
 
 // the size is defined later with Representation.defineBinLinkSize
@@ -37,7 +37,7 @@ string_t getDeferredBinLink(
 	size_t offset,
 	uint_t id
 ) {
-	return $"\e^!%1,%2,@%3\e\\"(partCode, offset, id);
+	return $"\e^(!%1,%2,@%3\e\\"(partCode, offset, id);
 }
 
 string_t getDisplayName(jnc.ModuleItemDecl safe* decl) {
@@ -116,11 +116,21 @@ ToStringFunc* getElementValueStringFunc(
 	};
 }
 
-// null unless decl has a "codec" attribute naming an ias.FieldCodec-derived class
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
-jnc.ClassType* findCodecType(jnc.ModuleItemDecl safe* decl) {
-	jnc.ClassType* codecType = decl.findAttributeValue("codec");
-	return codecType && codecType.findBaseTypeOffset(typeof(ias.FieldCodec)) != -1 ? codecType : null;
+// a single gray line of hex + ASCII, below a packet digest
+
+void representPayloadPreview(
+	Representation* representation,
+	void const* p,
+	size_t size,
+	int iconIdx = -1
+) {
+	representation.m_lineAttr.m_iconIdx = iconIdx;
+	representation.m_lineAttr.m_flags = LineAttrFlags.TileIcon;
+	representation.m_lineAttr.m_textColor = ui.StdColor.BrightBlack;
+	representation.m_lineAttr.m_backColor = ui.ColorFlags.Undefined;
+	representation.addBinPreview(p, size);
 }
 
 //..............................................................................

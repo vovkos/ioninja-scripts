@@ -192,14 +192,22 @@ enum ModbusDiagnosticSubFunc: uint16_t {
 // particular function code PDUs
 
 struct ModbusPduHdr {
-	[ displayName = "Function" ]
+	[
+		displayName = "Function",
+		digestTitle,
+		digestName = "",
+		digestFunc = getModbusRequestFuncDigest
+	]
 	ModbusFunc m_func;
 }
 
 struct ModbusReplyPduHdr {
 	[
 		displayName = "Function",
-		displayType = typeof(ModbusFunc)
+		displayType = typeof(ModbusFunc),
+		digestTitle,
+		digestName = "",
+		digestFunc = getModbusReplyFuncDigest
 	]
 	uint8_t m_func: 7;
 
@@ -215,7 +223,12 @@ struct ModbusReplyPduHdr {
 // ModbusFunc.Exception (ModbusPduHdr.m_func has ModbusFunc.ExceptionFlag set)
 
 struct ModbusExceptionParams {
-	[ displayName = "Exception code" ]
+	[
+		displayName = "Exception code",
+		digest,
+		digestName = "Exception",
+		digestFunc = getModbusExceptionDigest
+	]
 	ModbusException m_exception;
 }
 
@@ -224,7 +237,12 @@ struct ModbusExceptionParams {
 // ModbusFunc.ReadCoils / ReadDiscreteInputs / ReadHoldingRegisters / ReadInputRegisters
 
 struct ModbusReadParams {
-	[ displayName = "Starting address" ]
+	[
+		displayName = "Starting address",
+		digest,
+		digestName = "Address",
+		digestFunc = getModbusAddressRangeDigest
+	]
 	bigendian uint16_t m_address;
 
 	[ displayName = "Quantity" ]
@@ -243,10 +261,17 @@ struct ModbusReadReplyParams {
 // ModbusFunc.WriteSingleCoil/WriteSingleRegister
 
 struct ModbusWriteSingleParams {
-	[ displayName = "Address" ]
+	[
+		displayName = "Address",
+		digest
+	]
 	bigendian uint16_t m_address;
 
-	[ displayName = "Value" ]
+	[
+		displayName = "Value",
+		digest,
+		digestFunc = formatModbusRegisterValue
+	]
 	bigendian uint16_t m_value;
 }
 
@@ -257,7 +282,10 @@ typedef ModbusWriteSingleParams ModbusWriteSingleReplyParams;
 // ModbusFunc.ReadExceptionStatus
 
 struct ModbusReadExceptionStatusReplyParams {
-	[ displayName = "Output data" ]
+	[
+		displayName = "Output data",
+		digest
+	]
 	uint8_t m_status;
 }
 
@@ -266,9 +294,18 @@ struct ModbusReadExceptionStatusReplyParams {
 // ModbusFunc.Diagnostics
 
 struct ModbusDiagnosticsParams {
+	[
+		displayName = "Sub-function",
+		digest,
+		digestFunc = getModbusDiagnosticSubFuncDigest
+	]
 	bigendian ModbusDiagnosticSubFunc m_subFunc;
 
-	[ displayName = "Data" ]
+	[
+		displayName = "Data",
+		digest,
+		digestFunc = formatModbusRegisterValue
+	]
 	bigendian uint16_t m_data;
 }
 
@@ -277,10 +314,17 @@ struct ModbusDiagnosticsParams {
 // ModbusFunc.GetCommEventCounter
 
 struct ModbusGetCommEventCounterReplyParams {
-	[ displayName = "Status" ]
+	[
+		displayName = "Status",
+		digest,
+		digestFunc = formatModbusRegisterValue
+	]
 	bigendian uint16_t m_status;
 
-	[ displayName = "Event count" ]
+	[
+		displayName = "Event count",
+		digest
+	]
 	bigendian uint16_t m_eventCount;
 }
 
@@ -289,13 +333,23 @@ struct ModbusGetCommEventCounterReplyParams {
 // ModbusFunc.GetCommEventLog
 
 struct ModbusGetCommEventLogReplyParams: ModbusReadReplyParams {
-	[ displayName = "Status" ]
+	[
+		displayName = "Status",
+		digest,
+		digestFunc = formatModbusRegisterValue
+	]
 	bigendian uint16_t m_status;
 
-	[ displayName = "Event count" ]
+	[
+		displayName = "Event count",
+		digest
+	]
 	bigendian uint16_t m_eventCount;
 
-	[ displayName = "Message count" ]
+	[
+		displayName = "Message count",
+		digest
+	]
 	bigendian uint16_t m_messageCount;
 
 	// followed by event log data
@@ -306,7 +360,12 @@ struct ModbusGetCommEventLogReplyParams: ModbusReadReplyParams {
 // ModbusFunc.WriteMultipleCoils / WriteMultipleRegisters
 
 struct ModbusWriteMultipleParams {
-	[ displayName = "Starting address" ]
+	[
+		displayName = "Starting address",
+		digest,
+		digestName = "Address",
+		digestFunc = getModbusAddressRangeDigest
+	]
 	bigendian uint16_t m_address;
 
 	[ displayName = "Quantity" ]
@@ -343,7 +402,12 @@ struct ModbusWriteMultipleRegistersParams: ModbusWriteMultipleParams {
 }
 
 struct ModbusWriteMultipleReplyParams {
-	[ displayName = "Starting address" ]
+	[
+		displayName = "Starting address",
+		digest,
+		digestName = "Address",
+		digestFunc = getModbusAddressRangeDigest
+	]
 	bigendian uint16_t m_address;
 
 	[ displayName = "Quantity" ]
@@ -374,18 +438,23 @@ struct ModbusReadFileRecordReply {
 // ModbusFunc.MaskWriteRegister
 
 struct ModbusMaskWriteParams {
-	[ displayName = "Address" ]
+	[
+		displayName = "Address",
+		digest
+	]
 	bigendian uint16_t m_address;
 
 	[
 		displayName = "AND mask",
-		formatSpec = "0x%04X"
+		formatSpec = "0x%04X",
+		digest
 	]
 	bigendian uint16_t m_andMask;
 
 	[
 		displayName = "OR mask",
-		formatSpec = "0x%04X"
+		formatSpec = "0x%04X",
+		digest
 	]
 	bigendian uint16_t m_orMask;
 }
@@ -399,7 +468,9 @@ typedef ModbusMaskWriteParams ModbusMaskWriteReplyParams;
 struct ModbusReadWriteMultipleRegistersParams {
 	[
 		displayName = "Read address",
-		formatSpec = "0x%04X"
+		formatSpec = "0x%04X",
+		digest,
+		digestFunc = getModbusAddressRangeDigest
 	]
 	bigendian uint16_t m_readAddress;
 
@@ -408,7 +479,9 @@ struct ModbusReadWriteMultipleRegistersParams {
 
 	[
 		displayName = "Write address",
-		formatSpec = "0x%04X"
+		formatSpec = "0x%04X",
+		digest,
+		digestFunc = getModbusAddressRangeDigest
 	]
 	bigendian uint16_t m_writeAddress;
 
@@ -434,7 +507,10 @@ typedef ModbusReadReplyParams ModbusReportServerIdReplyParams;
 // ModbusFunc.ReadFifoQueue
 
 struct ModbusReadFifoQueueParams {
-	[ displayName = "Address" ]
+	[
+		displayName = "Address",
+		digest
+	]
 	bigendian uint16_t m_address;
 }
 
@@ -461,7 +537,9 @@ bitflag enum ModbusAduFlags {
 struct ModbusRtuAduHdr {
 	[
 		displayName = "Device",
-		formatSpec = "#%d"
+		formatSpec = "#%d",
+		digestTitle,
+		digestName = "Dev"
 	]
 	uint8_t m_deviceAddress;
 
@@ -475,7 +553,11 @@ struct ModbusRtuAduPduHdr:
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 struct ModbusTcpAduHdr {
-	[ displayName = "Transaction ID" ]
+	[
+		displayName = "Transaction ID",
+		digestTitle,
+		digestName = "TID"
+	]
 	bigendian uint16_t m_transactionId;
 
 	[ displayName = "Protocol" ]
@@ -486,7 +568,9 @@ struct ModbusTcpAduHdr {
 
 	[
 		displayName = "Device",
-		formatSpec = "#%d"
+		formatSpec = "#%d",
+		digestTitle,
+		digestName = "Dev"
 	]
 	uint8_t m_deviceAddress;
 
@@ -511,8 +595,11 @@ enum {
 	ModbusFileReferenceType = 6,
 
 	ModbusMaxPduSize        = 253, // historical limit
-	ModbusMaxRtuAduSize     = sizeof(ModbusRtuAduHdr) + ModbusMaxPduSize + 2,
-	ModbusMaxAsciiAduSize   = 1 + (sizeof(ModbusRtuAduHdr) + ModbusMaxPduSize) * 2 + 4, // :(ADU)(LRC)\r\n
+	ModbusMaxRtuAduSize     = sizeof(ModbusRtuAduHdr) + ModbusMaxPduSize + sizeof(ModbusRtuCrc),
+	ModbusMaxAsciiAduSize   = // :(ADU)(LRC)\r\n
+		sizeof(char) +
+		(sizeof(ModbusRtuAduHdr) + ModbusMaxPduSize + sizeof(ModbusAsciiLrc)) * 2 + // hex-encoded
+		sizeof(ModbusAsciiCrLf),
 	ModbusMaxTcpAduSize     = sizeof(ModbusTcpAduHdr) + ModbusMaxPduSize,
 }
 
@@ -553,6 +640,8 @@ async void layoutModbusRegisters(
 				ungroup,
 				indexFormatFunc = address != -1 ? formatModbusRegisterAddress~(address) : null,
 				valueFormatFunc = formatModbusRegisterValue,
+				digest,
+				digestName = "Registers"
 			]
 			dyfield bigendian uint16_t values[count];
 
@@ -578,8 +667,9 @@ async void layoutModbusBits(
 		[
 			displayName = displayName,
 			backColor = ui.StdColor.PastelYellow,
-			digestFunc = getModbusBitDigest,
-			foldFlag = 2
+			digestFunc = getModbusBitListDigest~(,, count),
+			foldFlag = 2,
+			digest
 		]
 		dyfield values {
 			for (size_t i = 0; i < count; i++)
@@ -671,13 +761,15 @@ async void layoutModbusPdu(
 					[ ungroup]
 					dyfield ModbusGetCommEventLogReplyParams params;
 
-					if (params.m_size > 6)
+					// the byte count doesn't include itself
+					size_t fixedSize = sizeof(ModbusGetCommEventLogReplyParams) - sizeof(params.m_size);
+					if (params.m_size > fixedSize)
 						[
-							displayName = "Values",
+							displayName = "Events",
 							backColor = ui.StdColor.PastelYellow,
 							foldFlag = 2
 						]
-						dyfield uint8_t data[params.m_size - 3 * sizeof(uint16_t)];
+						dyfield uint8_t events[params.m_size - fixedSize];
 				}
 				break;
 
@@ -689,7 +781,8 @@ async void layoutModbusPdu(
 					[
 						displayName = "Server ID",
 						backColor = ui.StdColor.PastelYellow,
-						binary
+						binary,
+						digest
 					]
 					dyfield char data[params.m_size];
 				}
@@ -723,7 +816,8 @@ async void layoutModbusPdu(
 				[
 					displayName = "Records",
 					backColor = ui.StdColor.PastelYellow,
-					binary
+					binary,
+					digest
 				]
 				dyfield char data[params.m_size];
 				break;
@@ -752,7 +846,13 @@ async void layoutModbusPdu(
 				else {
 					[ ungroup ]
 					dyfield ModbusReadFifoQueueReplyParams params;
-					await layoutModbusRegisters(layout, -1, params.m_fifoCount, params.m_byteCount - sizeof(uint16_t));
+					if (params.m_byteCount > sizeof(params.m_fifoCount))
+						await layoutModbusRegisters(
+							layout,
+							-1,
+							params.m_fifoCount,
+							params.m_byteCount - sizeof(params.m_fifoCount)
+						);
 				}
 				break;
 
@@ -766,31 +866,89 @@ async void layoutModbusPdu(
 	}
 }
 
-enum ModbusDigestValueKind {
-	None,
-	Registers,
-	Bits,
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+// digest attributes, see log.DynamicLayoutDigestRepresenter
+
+string_t getModbusRequestFuncDigest(void const* p) {
+	return $"\u2190 %1 (request)"(typeof(ModbusFunc).getValueName(*(ModbusFunc const*)p, "0x%02X"));
 }
 
-// values of a PDU digest (to be represented separately, below the header)
-
-struct ModbusDigestValues {
-	ModbusDigestValueKind m_kind;
-	string_t m_name;
-	void const* m_p;
-	size_t m_size;
-	size_t m_count;
+string_t getModbusReplyFuncDigest(void const* p) {
+	ModbusReplyPduHdr const* hdr = (ModbusReplyPduHdr const*)p;
+	return $"\u2192 %1 (%2)"(
+		typeof(ModbusFunc).getValueName(hdr.m_func, "0x%02X"),
+		hdr.m_exceptionFlag ? "exception" : "reply"
+	);
 }
 
-// with values, the header is followed by a value count and the values go there;
-// without, the header is followed by a brief value digest
+string_t getModbusExceptionDigest(void const* p) {
+	return $"\e[31m%1\e[m"(typeof(ModbusException).getValueName(*(ModbusException const*)p, "%d"));
+}
+
+string_t getModbusDiagnosticSubFuncDigest(void const* p) {
+	return typeof(ModbusDiagnosticSubFunc).getValueName(*(bigendian ModbusDiagnosticSubFunc const*)p, "%d");
+}
+
+// an address followed by a quantity
+
+string_t getModbusAddressRangeDigest(void const* p) {
+	ModbusReadParams const* params = (ModbusReadParams const*)p;
+	return params.m_count > 1 ?
+		$"%1...%2"(params.m_address, params.m_address + params.m_count - 1) :
+		$"%1"(params.m_address);
+}
+
+string_t getModbusBitListDigest(
+	void const* p0,
+	size_t size,
+	size_t count0
+) {
+	size_t count = count0 < ModbusDigestDetailBitCount ? count0 : ModbusDigestDetailBitCount;
+	uint8_t const* p = (uint8_t const*)p0;
+
+	std.StringBuilder digest;
+	for (size_t i = 0; i < count; i++) {
+		if (i)
+			digest.append((i & 7) ? " " : "  "); // group in bytes
+
+		digest.append($"%1"((p[i / 8] >> (i & 7)) & 1));
+	}
+
+	if (count0 > count)
+		digest.append("  ...");
+
+	return digest.detachString();
+}
+
+string_t getModbusRtuCrcDigest(void const* p) {
+	ModbusRtuCrc const* crc = (ModbusRtuCrc const*)p;
+	return crc.m_crc == crc.calcCrc() ? "" : "[\e[31mCRC ERROR\e[m]";
+}
+
+string_t getModbusAsciiLrcDigest(void const* p) {
+	ModbusAsciiLrc const* lrc = (ModbusAsciiLrc const*)p;
+	return lrc.m_crc == lrc.calcLrc() ? "" : "[\e[31mLRC ERROR\e[m]";
+}
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+// the part of a digest to be represented below the header
+
+class ModbusDigestDetails {
+	std.StringBuilder m_lines; // addresses and values as "name:\tvalue"
+	void const* m_payload;     // raw data to preview
+	size_t m_payloadSize;
+}
+
+// with details, addresses and values go there; without, the header is followed by a brief digest of those
 
 void appendModbusPduDigest(
 	std.StringBuilder* digest,
 	void const* p,
 	size_t size,
 	ModbusRole role,
-	ModbusDigestValues* values = null
+	ModbusDigestDetails* details = null
 ) {
 	jnc.DynamicLayout layout(null, p, size);
 	dylayout (layout) {
@@ -807,10 +965,14 @@ void appendModbusPduDigest(
 			));
 		else {
 			dyfield ModbusExceptionParams params;
-			digest.append($"%1 (EXCEPTION: \e[31m%2\e[m)"(
-				typeof(ModbusFunc).getValueName(pduHdr.m_func & ~ModbusFunc.ExceptionFlag),
-				typeof(ModbusException).getValueString(params.m_exception)
-			));
+			string_t func = typeof(ModbusFunc).getValueName(pduHdr.m_func & ~ModbusFunc.ExceptionFlag);
+			string_t exception = typeof(ModbusException).getValueName(params.m_exception, "%d");
+			if (!details)
+				digest.append($"%1 (EXCEPTION: \e[31m%2\e[m)"(func, exception));
+			else {
+				digest.append($"%1 (exception)"(func));
+				appendModbusDigestDetail(details, "Exception", $"\e[31m%1\e[m"(exception));
+			}
 		}
 
 		switch (pduHdr.m_func) {
@@ -820,96 +982,173 @@ void appendModbusPduDigest(
 		case ModbusFunc.ReadInputRegisters:
 			if (role == ModbusRole.Master) {
 				dyfield ModbusReadParams params;
-				digest.append($" Addr: %1"(params.m_address));
-				if (params.m_count > 1)
-					digest.append($" N: %1"(params.m_count));
+				if (details)
+					appendModbusAddressRange(details, "Address", params.m_address, params.m_count);
+				else {
+					digest.append($" Addr: %1"(params.m_address));
+					if (params.m_count > 1)
+						digest.append($" N: %1"(params.m_count));
+				}
 			} else {
 				dyfield ModbusReadReplyParams params;
 
 				if (pduHdr.m_func <= ModbusFunc.ReadDiscreteInputs)
-					appendModbusBitValues(
-						digest,
-						values,
-						pduHdr.m_func == ModbusFunc.ReadCoils ? "Coils" : "Inputs",
-						&params + 1,
-						params.m_size,
-						params.m_size * 8
-					);
+					appendModbusBitValues(digest, details, &params + 1, params.m_size, params.m_size * 8);
 				else
-					appendModbusRegisterValues(digest, values, &params + 1, params.m_size);
+					appendModbusRegisterValues(digest, details, &params + 1, params.m_size);
 			}
 			break;
 
 		case ModbusFunc.WriteSingleCoil:
 		case ModbusFunc.WriteSingleRegister:
 			dyfield ModbusWriteSingleParams params;
-			digest.append($" Addr: %1 Val: %2"(params.m_address, params.m_value));
+			if (!details)
+				digest.append($" Addr: %1 Val: %2"(params.m_address, params.m_value));
+			else {
+				appendModbusDigestDetail(details, "Address", $"%1"(params.m_address));
+				appendModbusDigestDetail(details, "Value", formatModbusRegister(params.m_value));
+			}
 			break;
 
 		case ModbusFunc.WriteMultipleCoils:
 		case ModbusFunc.WriteMultipleRegisters:
 			if (role == ModbusRole.Master) {
 				dyfield ModbusWriteMultipleParams params;
-				digest.append($" Addr: %1"(params.m_address));
+				if (details)
+					appendModbusAddressRange(details, "Address", params.m_address, params.m_count);
+				else
+					digest.append($" Addr: %1"(params.m_address));
 
 				if (pduHdr.m_func == ModbusFunc.WriteMultipleCoils)
-					appendModbusBitValues(digest, values, "Coils", &params + 1, params.m_size, params.m_count);
+					appendModbusBitValues(digest, details, &params + 1, params.m_size, params.m_count);
 				else
-					appendModbusRegisterValues(digest, values, &params + 1, params.m_size);
+					appendModbusRegisterValues(digest, details, &params + 1, params.m_size);
 			} else {
 				dyfield ModbusWriteMultipleReplyParams params;
-				digest.append($" Addr: %1 N: %2"(params.m_address, params.m_count));
+				if (details)
+					appendModbusAddressRange(details, "Address", params.m_address, params.m_count);
+				else
+					digest.append($" Addr: %1 N: %2"(params.m_address, params.m_count));
 			}
 			break;
 
 		case ModbusFunc.MaskWriteRegister:
 			dyfield ModbusMaskWriteParams params;
-			digest.append(
-				$" Addr: %1 Masks: 0x%04X/0x%04X"(
-				params.m_address,
-				params.m_andMask,
-				params.m_orMask
-			));
+			if (!details)
+				digest.append(
+					$" Addr: %1 Masks: 0x%04X/0x%04X"(
+					params.m_address,
+					params.m_andMask,
+					params.m_orMask
+				));
+			else {
+				appendModbusDigestDetail(details, "Address", $"%1"(params.m_address));
+				appendModbusDigestDetail(details, "AND mask", $"0x%04X"(params.m_andMask));
+				appendModbusDigestDetail(details, "OR mask", $"0x%04X"(params.m_orMask));
+			}
 			break;
 
 		case ModbusFunc.ReadWriteMultipleRegisters:
 			if (role == ModbusRole.Master) {
 				dyfield ModbusReadWriteMultipleRegistersParams params;
-				if (values)
-					digest.append($" Read: %1 N: %2 Write: %3"(
-						params.m_readAddress,
-						params.m_readCount,
-						params.m_writeAddress
-					));
-				else
+				if (details) {
+					appendModbusAddressRange(details, "Read address", params.m_readAddress, params.m_readCount);
+					appendModbusAddressRange(details, "Write address", params.m_writeAddress, params.m_writeCount);
+				} else
 					digest.append($" Addr: %1/%2"(
 						params.m_readAddress,
 						params.m_writeAddress
 					));
 
-				appendModbusRegisterValues(digest, values, &params + 1, params.m_writeSize);
+				appendModbusRegisterValues(digest, details, &params + 1, params.m_writeSize);
 			} else {
 				dyfield ModbusReadReplyParams params;
-				appendModbusRegisterValues(digest, values, &params + 1, params.m_size);
+				appendModbusRegisterValues(digest, details, &params + 1, params.m_size);
 			}
 			break;
 
-		case ModbusFunc.ReadFifoQueue:
-			if (role == ModbusRole.Slave && values) {
-				dyfield ModbusReadFifoQueueReplyParams params;
-				appendModbusRegisterValues(digest, values, &params + 1, params.m_byteCount - sizeof(uint16_t));
-			}
+		default:
+			if (details)
+				appendModbusMiscDetails(layout, details, pduHdr.m_func, role);
+		}
+	}
+}
+
+// functions without addresses and values in the brief digest
+
+void appendModbusMiscDetails(
+	jnc.DynamicLayout* layout,
+	ModbusDigestDetails* details,
+	ModbusFunc func,
+	ModbusRole role
+) {
+	dylayout (layout) {
+		switch (func) {
+		case ModbusFunc.Diagnostics:
+			dyfield ModbusDiagnosticsParams params;
+			appendModbusDigestDetail(
+				details,
+				"Sub-function",
+				typeof(ModbusDiagnosticSubFunc).getValueName(params.m_subFunc, "%d")
+			);
+
+			appendModbusDigestDetail(details, "Data", formatModbusRegister(params.m_data));
 			break;
 
 		case ModbusFunc.ReadExceptionStatus:
-		case ModbusFunc.Diagnostics:
+			if (role == ModbusRole.Slave) {
+				dyfield ModbusReadExceptionStatusReplyParams params;
+				appendModbusDigestDetail(details, "Status", $"0x%02X"(params.m_status));
+			}
+			break;
+
 		case ModbusFunc.GetCommEventCounter:
+			if (role == ModbusRole.Slave) {
+				dyfield ModbusGetCommEventCounterReplyParams params;
+				appendModbusDigestDetail(details, "Status", formatModbusRegister(params.m_status));
+				appendModbusDigestDetail(details, "Events", $"%1"(params.m_eventCount));
+			}
+			break;
+
 		case ModbusFunc.GetCommEventLog:
+			if (role == ModbusRole.Slave) {
+				dyfield ModbusGetCommEventLogReplyParams params;
+				appendModbusDigestDetail(details, "Status", formatModbusRegister(params.m_status));
+				appendModbusDigestDetail(details, "Events", $"%1"(params.m_eventCount));
+				appendModbusDigestDetail(details, "Messages", $"%1"(params.m_messageCount));
+			}
+			break;
+
 		case ModbusFunc.ReportServerId:
+			if (role == ModbusRole.Slave) {
+				dyfield ModbusReportServerIdReplyParams params;
+				details.m_payload = &params + 1;
+				details.m_payloadSize = params.m_size;
+			}
+			break;
+
 		case ModbusFunc.ReadFileRecord:
 		case ModbusFunc.WriteFileRecord:
-		case ModbusFunc.EncapsulatedInterface:
-			break; // not yet
+			dyfield ModbusReadWriteFileRecordParams params;
+			details.m_payload = &params + 1;
+			details.m_payloadSize = params.m_size;
+			break;
+
+		case ModbusFunc.ReadFifoQueue:
+			if (role == ModbusRole.Master) {
+				dyfield ModbusReadFifoQueueParams params;
+				appendModbusDigestDetail(details, "Address", $"%1"(params.m_address));
+			} else {
+				dyfield ModbusReadFifoQueueReplyParams params;
+				if (params.m_byteCount > sizeof(params.m_fifoCount))
+					appendModbusRegisterValues(
+						null,
+						details,
+						&params + 1,
+						params.m_byteCount - sizeof(params.m_fifoCount)
+					);
+			}
+			break;
 		}
 	}
 }
@@ -927,7 +1166,10 @@ struct ModbusRtuCrc {
 	[
 		displayName = "CRC",
 		formatFunc  = formatModbusRtuCrc,
-		formatSpec  = "0x%04X"
+		formatSpec  = "0x%04X",
+		digestTitle,
+		digestName  = "",
+		digestFunc  = getModbusRtuCrcDigest
 	]
 	uint16_t m_crc; // Modbus RTU CRC is little-endian
 
@@ -949,7 +1191,10 @@ struct ModbusAsciiLrc {
 	[
 		displayName = "LRC",
 		formatFunc  = formatModbusAsciiLrc,
-		formatSpec  = "0x%02X"
+		formatSpec  = "0x%02X",
+		digestTitle,
+		digestName  = "",
+		digestFunc  = getModbusAsciiLrcDigest
 	]
 	uint8_t m_crc; // Modbus RTU CRC is little-endian
 
@@ -1109,6 +1354,8 @@ async void layoutModbusAdu(
 					]
 					dyfield char start;
 
+					size_t length = await layout.asyncScanTo('\r');
+
 					[
 						backColor = ui.StdColor.PastelYellow,
 						displayName = "ADU",
@@ -1118,10 +1365,7 @@ async void layoutModbusAdu(
 							declof(layoutModbusAsciiDecodedReplyAdu) :
 							declof(layoutModbusAsciiDecodedRequestAdu)
 					]
-					dyfield adu {
-						size_t length = await layout.asyncScanTo('\r');
-						dyfield char buffer[length];
-					}
+					dyfield char adu[length];
 
 					[
 						@FrameAttr,
@@ -1168,7 +1412,7 @@ void appendModbusAduDigest(
 	size_t size,
 	ModbusProtocol protocol,
 	ModbusRole role,
-	ModbusDigestValues* values = null
+	ModbusDigestDetails* details = null
 ) {
 	static string_t arrows[] = {
 		"\u2190", // left arrow
@@ -1180,14 +1424,14 @@ void appendModbusAduDigest(
 		ModbusRtuAduHdr const* aduHdr = (ModbusRtuAduHdr const*)p;
 		digest.append($"Dev: %1 %2 "(aduHdr.m_deviceAddress, arrows[role]));
 
-		size -= sizeof(uint16_t); // minus CRC
+		size -= sizeof(ModbusRtuCrc);
 
 		appendModbusPduDigest(
 			digest,
 			p + sizeof(ModbusRtuAduHdr),
 			size - sizeof(ModbusRtuAduHdr),
 			role,
-			values
+			details
 		);
 
 		uint16_t const* crc = (uint16_t const*)(p + size);
@@ -1200,14 +1444,14 @@ void appendModbusAduDigest(
 		ModbusRtuAduHdr const* aduHdr = (ModbusRtuAduHdr const*)p;
 		digest.append($"Dev: %1 %2 "(aduHdr.m_deviceAddress, arrows[role]));
 
-		size -= sizeof(uint8_t); // minus LRC
+		size -= sizeof(ModbusAsciiLrc);
 
 		appendModbusPduDigest(
 			digest,
 			p + sizeof(ModbusRtuAduHdr),
 			size - sizeof(ModbusRtuAduHdr),
 			role,
-			values
+			details
 		);
 
 		uint8_t const* checksum = (uint8_t const*)(p + size);
@@ -1229,7 +1473,7 @@ void appendModbusAduDigest(
 			p + sizeof(ModbusTcpAduHdr),
 			size - sizeof(ModbusTcpAduHdr),
 			role,
-			values
+			details
 		);
 
 		break;
@@ -1239,7 +1483,9 @@ void appendModbusAduDigest(
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 enum {
-	ModbusDigestValueCount = 3
+	ModbusDigestValueCount          = 3,
+	ModbusDigestDetailRegisterCount = 4,
+	ModbusDigestDetailBitCount      = 24, // 3 bytes
 }
 
 string_t getModbusRegisterDigest(
@@ -1297,50 +1543,99 @@ string_t getModbusBitDigest(
 
 void appendModbusRegisterValues(
 	std.StringBuilder* digest,
-	ModbusDigestValues* values,
-	void const* p,
+	ModbusDigestDetails* details,
+	void const* p0,
 	size_t size
 ) {
-	if (!values) {
+	if (!details) {
 		digest.append(' ');
-		digest.append(getModbusRegisterDigest(p, size));
+		digest.append(getModbusRegisterDigest(p0, size));
 		return;
 	}
 
-	size_t count = size / sizeof(uint16_t);
-	digest.append($" N: %1"(count));
+	size_t count0 = size / sizeof(uint16_t);
+	if (!count0)
+		return;
 
-	values.m_kind = ModbusDigestValueKind.Registers;
-	values.m_name = "Registers";
-	values.m_p = p;
-	values.m_size = size;
-	values.m_count = count;
+	size_t count = count0 < ModbusDigestDetailRegisterCount ? count0 : ModbusDigestDetailRegisterCount;
+	bigendian uint16_t const* p = (bigendian uint16_t const*)p0;
+
+	std.StringBuilder values;
+	for (size_t i = 0; i < count; i++) {
+		if (i)
+			values.append(' ');
+
+		values.append(formatModbusRegister(p[i]));
+	}
+
+	if (count0 > count)
+		values.append(" ...");
+
+	appendModbusDigestDetail(details, "Values", values.detachString());
 }
 
 void appendModbusBitValues(
 	std.StringBuilder* digest,
-	ModbusDigestValues* values,
-	string_t name,
-	void const* p,
+	ModbusDigestDetails* details,
+	void const* p0,
 	size_t size,
-	size_t count
+	size_t count0
 ) {
-	if (!values) {
+	if (!details) {
 		digest.append(' ');
-		digest.append(getModbusBitDigest(p, size));
+		digest.append(getModbusBitDigest(p0, size));
 		return;
 	}
 
-	if (count > size * 8)
-		count = size * 8;
+	if (count0 > size * 8)
+		count0 = size * 8;
 
-	digest.append($" N: %1"(count));
+	if (!count0)
+		return;
 
-	values.m_kind = ModbusDigestValueKind.Bits;
-	values.m_name = name;
-	values.m_p = p;
-	values.m_size = size;
-	values.m_count = count;
+	size_t count = count0 < ModbusDigestDetailBitCount ? count0 : ModbusDigestDetailBitCount;
+	uint8_t const* p = (uint8_t const*)p0;
+
+	std.StringBuilder values;
+	for (size_t i = 0; i < count; i++) {
+		if (i)
+			values.append((i & 7) ? " " : "  "); // group in bytes
+
+		values.append($"%1"((p[i / 8] >> (i & 7)) & 1));
+	}
+
+	if (count0 > count)
+		values.append("  ...");
+
+	appendModbusDigestDetail(details, "Values", values.detachString());
+}
+
+void appendModbusAddressRange(
+	ModbusDigestDetails* details,
+	string_t name,
+	size_t address,
+	size_t count
+) {
+	appendModbusDigestDetail(
+		details,
+		name,
+		count > 1 ? $"%1...%2"(address, address + count - 1) : $"%1"(address)
+	);
+}
+
+void appendModbusDigestDetail(
+	ModbusDigestDetails* details,
+	string_t name,
+	string_t value
+) {
+	if (details.m_lines.m_length)
+		details.m_lines.append('\n');
+
+	details.m_lines.append($"%1:\t%2"(name, value));
+}
+
+string_t formatModbusRegister(uint16_t value) {
+	return $"0x%(1;04X) (%(1;d))"(value);
 }
 
 //..............................................................................

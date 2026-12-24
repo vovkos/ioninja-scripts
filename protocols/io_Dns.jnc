@@ -6,8 +6,8 @@
 import "io_base.jncx"
 import "io_SocketAddress.jnc"
 import "ui_Color.jnc"
-import "std_Array.jnc"
 import "std_String.jnc"
+import "stdt_Array.jnc"
 
 namespace io {
 
@@ -498,7 +498,7 @@ enum DnsRecordSection {
 
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
-// a decoded resource record (or a question) passed to DnsRecordVisitor
+// a decoded resource record (or a question)
 
 class DnsRecord {
 	DnsRecordSection m_section;
@@ -516,7 +516,7 @@ class DnsRecord {
 	uint16_t m_weight;        // SRV
 	uint16_t m_port;          // SRV
 	SocketAddress m_address;  // A, AAAA (link-local AAAA comes without a scope ID)
-	std.Array m_txtArray;     // TXT: string_t entries, "key=value" or just "key"
+	stdt.Array<string_t> m_txtArray; // TXT: "key=value" or just "key"
 
 	// keys are case-insensitive; returns null if not found
 
@@ -551,7 +551,7 @@ string_t DnsRecord.getValueString() const {
 			if (i)
 				string.append(' ');
 
-			string.append((string_t)m_txtArray.m_p[i]);
+			string.append(m_txtArray.m_p[i]);
 		}
 
 		return string.detachString();
@@ -576,16 +576,10 @@ string_t DnsRecord.findTxtValue(string_t key) const {
 
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
-typedef void DnsRecordVisitor(DnsRecord const* record);
-
 // collects all questions & records of a message
 
-class DnsRecordCollector {
-	std.Array m_recordArray; // DnsRecord const*
-
-	void visit(DnsRecord const* record) {
-		m_recordArray.append(record);
-	}
+class DnsRecordCollector: jnc.DynamicLayoutSink {
+	stdt.Array<DnsRecord const*> m_recordArray;
 }
 
 // returns false on a malformed message (the records before the error are collected)
@@ -596,8 +590,8 @@ bool collectDnsRecords(
 	void const* p,
 	size_t size
 ) {
-	jnc.DynamicLayout layout(null, p, size);
-	layoutDnsMessage(layout, flavor,, collector.visit);
+	jnc.DynamicLayout layout(collector, p, size);
+	layoutDnsMessage(layout, flavor);
 	return true;
 
 catch:
@@ -606,43 +600,39 @@ catch:
 
 //..............................................................................
 
-// one layout for log representation, packet templates, and extraction (visitor
-// is called for every question & record); lays out the header & the record tables
-// into the current group; the message is bounded by size (-1 for the rest of the
-// buffer); throws on a malformed message
+// one layout for log representation, packet templates, and extraction (see
+// DnsRecordCollector); lays out the header & the record tables into the current
+// group; the message is bounded by size (-1 for the rest of the buffer); throws
+// on a malformed message
 
 void layoutDnsMessage(
 	jnc.DynamicLayout* layout,
 	DnsFlavor flavor = DnsFlavor.Dns,
-	size_t size = -1,
-	DnsRecordVisitor* visitor = null
+	size_t size = -1
 ) {
 	size_t limit = layout.m_bufferSize - layout.m_size;
-	void const* end = layout.m_p + layout.m_size + (size < limit ? size : limit);
+	void const* end = layout.m_end + (size < limit ? size : limit);
 
 	dylayout (layout) {
 		[ ungroup ]
 		dyfield DnsHdr hdr;
 
 		void const* base = &hdr; // compression pointers are relative to the header
-		void const* p = &hdr + 1;
 
-		p = layoutDnsRecordTable(layout, flavor, DnsRecordSection.Question, hdr.m_questionRrCount, base, p, end, visitor);
-		p = layoutDnsRecordTable(layout, flavor, DnsRecordSection.Answer, hdr.m_answerRrCount, base, p, end, visitor);
-		p = layoutDnsRecordTable(layout, flavor, DnsRecordSection.Authority, hdr.m_authorityRrCount, base, p, end, visitor);
-		p = layoutDnsRecordTable(layout, flavor, DnsRecordSection.Additional, hdr.m_additionalRrCount, base, p, end, visitor);
+		layoutDnsRecordTable(layout, flavor, DnsRecordSection.Question, hdr.m_questionRrCount, base, end);
+		layoutDnsRecordTable(layout, flavor, DnsRecordSection.Answer, hdr.m_answerRrCount, base, end);
+		layoutDnsRecordTable(layout, flavor, DnsRecordSection.Authority, hdr.m_authorityRrCount, base, end);
+		layoutDnsRecordTable(layout, flavor, DnsRecordSection.Additional, hdr.m_additionalRrCount, base, end);
 	}
 }
 
-void const* layoutDnsRecordTable(
+void layoutDnsRecordTable(
 	jnc.DynamicLayout* layout,
 	DnsFlavor flavor,
 	DnsRecordSection section,
 	size_t count,
 	void const* base,
-	void const* p,
-	void const* end,
-	DnsRecordVisitor* visitor
+	void const* end
 ) {
 	static string_t const tableNames[] = {
 		"Question RRs",
@@ -652,7 +642,7 @@ void const* layoutDnsRecordTable(
 	}
 
 	if (!count)
-		return p;
+		return;
 
 	dylayout (layout) {
 		[
@@ -661,30 +651,27 @@ void const* layoutDnsRecordTable(
 		]
 		dyfield table {
 			for (size_t i = 0; i < count; i++)
-				p = layoutDnsRecord(layout, flavor, section, i, base, p, end, visitor);
+				layoutDnsRecord(layout, flavor, section, i, base, end);
 		}
 	}
-
-	return p;
 }
 
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
-void const* layoutDnsName(
+// returns the decoded name
+
+string_t layoutDnsName(
 	jnc.DynamicLayout* layout,
 	DnsFlavor flavor,
 	string_t displayName,
 	void const* base,
-	void const* p,
-	void const* end,
-	string_t* name
+	void const* end
 ) {
+	void const* p = layout.m_end;
 	std.StringBuilder string;
 	void const* nameEnd = formatDnsNameImpl(string, p, end, base);
 	if (flavor == DnsFlavor.Nbns)
 		decodeNetBiosName(string);
-
-	*name = string.detachString();
 
 	dylayout (layout) {
 		[
@@ -694,7 +681,7 @@ void const* layoutDnsName(
 		dyfield char nameField[nameEnd - p];
 	}
 
-	return nameEnd;
+	return string.detachString();
 }
 
 // formatFunc of name fields (bound to the message start for compression pointers)
@@ -727,133 +714,103 @@ string_t formatDnsTxtString(
 	return string_t(p + 1, size - 1);
 }
 
-void const* layoutDnsRecord(
+void layoutDnsRecord(
 	jnc.DynamicLayout* layout,
 	DnsFlavor flavor,
 	DnsRecordSection section,
 	size_t index,
 	void const* base,
-	void const* p,
-	void const* end,
-	DnsRecordVisitor* visitor
+	void const* end
 ) {
-	DnsRecord* record = visitor ? new DnsRecord : null;
-	string_t name;
+	DnsRecord record;
+	record.m_section = section;
 
 	dylayout (layout) {
 		[ displayName = $"#%1"(index + 1) ]
 		dyfield rr {
-			p = layoutDnsName(layout, flavor, "Name", base, p, end, &name);
+			record.m_name = layoutDnsName(layout, flavor, "Name", base, end);
 
 			if (section == DnsRecordSection.Question) {
 				if (flavor == DnsFlavor.Mdns) {
 					[ ungroup ]
 					dyfield MdnsQuestionRrSuffix suffix;
 
-					p = &suffix + 1;
-
-					if (record) {
-						record.m_type = suffix.m_type;
-						record.m_class = (DnsClass)suffix.m_class;
-						record.m_isUnicastResponse = suffix.m_isUnicastResponse;
-					}
+					record.m_type = suffix.m_type;
+					record.m_class = (DnsClass)suffix.m_class;
+					record.m_isUnicastResponse = suffix.m_isUnicastResponse;
 				} else {
 					[ ungroup ]
 					dyfield DnsQuestionRrSuffix suffix;
 
-					p = &suffix + 1;
-
-					if (record) {
-						record.m_type = suffix.m_type;
-						record.m_class = suffix.m_class;
-					}
+					record.m_type = suffix.m_type;
+					record.m_class = suffix.m_class;
 				}
 			} else {
-				DnsType type;
 				size_t dataLength;
 
 				if (flavor == DnsFlavor.Mdns) {
 					[ ungroup ]
 					dyfield MdnsAnswerRrSuffix suffix;
 
-					p = &suffix + 1;
-					type = suffix.m_type;
+					record.m_type = suffix.m_type;
+					record.m_class = (DnsClass)suffix.m_class;
+					record.m_isCacheFlush = suffix.m_isCacheFlush;
+					record.m_ttl = suffix.m_ttl;
 					dataLength = suffix.m_dataLength;
-
-					if (record) {
-						record.m_class = (DnsClass)suffix.m_class;
-						record.m_isCacheFlush = suffix.m_isCacheFlush;
-						record.m_ttl = suffix.m_ttl;
-					}
 				} else {
 					[ ungroup ]
 					dyfield DnsAnswerRrSuffix suffix;
 
-					p = &suffix + 1;
-					type = suffix.m_type;
+					record.m_type = suffix.m_type;
+					record.m_class = suffix.m_class;
+					record.m_ttl = suffix.m_ttl;
 					dataLength = suffix.m_dataLength;
-
-					if (record) {
-						record.m_class = suffix.m_class;
-						record.m_ttl = suffix.m_ttl;
-					}
 				}
 
-				void const* dataEnd = p + dataLength;
+				void const* dataEnd = layout.m_end + dataLength;
 				if (dataEnd > end)
 					throw "truncated DNS record data";
 
-				p = layoutDnsRecordData(layout, flavor, type, base, p, dataEnd, record);
-
-				if (record)
-					record.m_type = type;
+				layoutDnsRecordData(layout, flavor, base, dataEnd, record);
 			}
 		}
 	}
 
-	if (record) {
-		record.m_section = section;
-		record.m_name = name;
-		visitor(record);
-	}
-
-	return p;
+	DnsRecordCollector* collector = dynamic (DnsRecordCollector*)layout.m_sink;
+	if (collector)
+		collector.m_recordArray.append(record);
 }
 
-void const* layoutDnsRecordData(
+// record.m_type selects the data format
+
+void layoutDnsRecordData(
 	jnc.DynamicLayout* layout,
 	DnsFlavor flavor,
-	DnsType type,
 	void const* base,
-	void const* p,
 	void const* end,
 	DnsRecord* record
 ) {
-	string_t targetName;
-
 	dylayout (layout) {
-		switch (type) {
+		switch (record.m_type) {
 		case DnsType.PTR:
 		case DnsType.CNAME:
 		case DnsType.NS:
-			p = layoutDnsName(layout, flavor, "Target", base, p, end, &targetName);
+			record.m_targetName = layoutDnsName(layout, flavor, "Target", base, end);
 			break;
 
 		case DnsType.SRV:
 			[ ungroup ]
 			dyfield DnsSrvRdataHdr srv;
 
-			p = layoutDnsName(layout, flavor, "Target", base, &srv + 1, end, &targetName);
-
-			if (record) {
-				record.m_priority = srv.m_priority;
-				record.m_weight = srv.m_weight;
-				record.m_port = srv.m_port;
-			}
+			record.m_priority = srv.m_priority;
+			record.m_weight = srv.m_weight;
+			record.m_port = srv.m_port;
+			record.m_targetName = layoutDnsName(layout, flavor, "Target", base, end);
 			break;
 
 		case DnsType.TXT:
-			while (p < end) {
+			while (layout.m_end < end) {
+				void const* p = layout.m_end;
 				size_t length = *(uchar_t const*)p;
 				if (length >= end - p)
 					throw "invalid DNS TXT record";
@@ -864,15 +821,12 @@ void const* layoutDnsRecordData(
 				]
 				dyfield char textField[length + 1];
 
-				if (record)
-					record.m_txtArray.append(string_t(p + 1, length));
-
-				p += length + 1;
+				record.m_txtArray.append(string_t(p + 1, length));
 			}
 			break;
 
 		case DnsType.A:
-			if (end - p != sizeof(Address_ip4))
+			if (end - layout.m_end != sizeof(Address_ip4))
 				break;
 
 			[
@@ -881,16 +835,12 @@ void const* layoutDnsRecordData(
 			]
 			dyfield Address_ip4 address;
 
-			p = &address + 1;
-
-			if (record) {
-				record.m_address.m_family = AddressFamily.Ip4;
-				record.m_address.m_ip4.m_address = address;
-			}
+			record.m_address.m_family = AddressFamily.Ip4;
+			record.m_address.m_ip4.m_address = address;
 			break;
 
 		case DnsType.AAAA:
-			if (end - p != sizeof(Address_ip6))
+			if (end - layout.m_end != sizeof(Address_ip6))
 				break;
 
 			[
@@ -899,33 +849,22 @@ void const* layoutDnsRecordData(
 			]
 			dyfield Address_ip6 address;
 
-			p = &address + 1;
-
-			if (record) {
-				record.m_address.m_family = AddressFamily.Ip6;
-				record.m_address.m_ip6.m_address = address;
-			}
+			record.m_address.m_family = AddressFamily.Ip6;
+			record.m_address.m_ip6.m_address = address;
 			break;
 		}
 
-		if (p < end) {
+		if (layout.m_end < end) {
 			[
 				displayName = "Data",
 				binary
 			]
-			dyfield char data[end - p];
-
-			p = end;
+			dyfield char data[end - layout.m_end];
 		}
 	}
 
-	if (p > end)
+	if (layout.m_end > end)
 		throw "invalid DNS record data";
-
-	if (record)
-		record.m_targetName = targetName;
-
-	return p;
 }
 
 //..............................................................................

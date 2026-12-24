@@ -79,10 +79,10 @@ void representStruct(
 			p
 		);
 
-		representation.addHyperText($"%1%2:\t%3\e[34m%4"(
+		representation.addHyperText($"%1%2%3:\t\e[34m%4"(
 			indent.m_sz,
-			displayName,
 			getBinLink(binPartRecordCode, baseOffset + field.m_offset, field.m_type.m_size),
+			displayName,
 			valueString
 		));
 	}

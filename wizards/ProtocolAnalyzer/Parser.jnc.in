@@ -4,16 +4,19 @@
 //
 
 import "log_Writer.jnc"
+import "$(logRecordCodeFile)"
 
 //..............................................................................
 
 class $(parserClass) {
 protected:
 	jnc.DynamicLayout m_packet;
+	jnc.Promise* m_promise;
 
 public:
 	void reset() {
 		m_packet.clear();
+		m_promise = null;
 	}
 
 	void parse(
@@ -37,12 +40,10 @@ void $(parserClass).parse(
 	void const* end = p + size;
 	while (p < end) { // loop to detect all packets in this block
 		size = end - p;
-		jnc.Promise const* promise;
 
-		if (m_packet.m_isIncomplete) { // continue the last incomplete packet
+		if (m_packet.m_isIncomplete) // continue the last incomplete packet
 			size = m_packet.resume(p, size);
-			promise = m_packet.m_promise;
-		} else {
+		else {
 			// a new packet; first, locate STX...
 			void const* stx = memchr(p, 0x02, size);
 			if (!stx) {
@@ -58,7 +59,7 @@ void $(parserClass).parse(
 
 			// now, start laying out the new packet
 			m_packet.reset(jnc.DynamicLayoutMode.Stream, null, p, size);
-			promise = layout$(protocol)(m_packet);
+			m_promise = layout$(protocol)(m_packet);
 			if (!m_packet.m_isIncomplete)
 				size = m_packet.m_size;
 		}
@@ -67,8 +68,8 @@ void $(parserClass).parse(
 		writer.write(timestamp, recordCode, p, size);
 		p += size;
 
-		if (promise.m_error) { // exception during layout
-			writer.write(timestamp, $(protocol)LogRecordCode.ParseError, promise.m_error);
+		if (m_promise.m_error) { // exception during layout
+			writer.write(timestamp, $(protocol)LogRecordCode.ParseError, m_promise.m_error);
 			reset();
 			continue;
 		}

@@ -160,7 +160,7 @@ void representPacketDetails(
 		representUnsupportedLinkType(representation, linkType);
 		representation.addBreak();
 		representation.m_lineAttr.m_backColor = ui.ColorFlags.Undefined;
-		representation.addBin(log.DynamicLayoutBinPartCode.Raw, p, size);
+		representation.addBin(p, size);
 		return;
 	}
 
@@ -176,9 +176,6 @@ void representUnsupportedLinkType(
 	representation.addHyperText($"Unsupported link type: \e[34m%1"(typeof(io.PcapLinkType).getValueString(&linkType)));
 }
 
-// lays out a packet and represents the layout (followed by the hex dump of the whole packet);
-// on a malformed packet, represents what was laid out before the error
-
 void representPacketLayout(
 	log.Representation* representation,
 	PacketLayoutFunc* layoutFunc,
@@ -187,47 +184,7 @@ void representPacketLayout(
 	uint_t foldFlags
 ) {
 	log.DynamicLayoutRepresenter representer(representation, foldFlags);
-	jnc.DynamicLayout layout(representer, p, size);
-	bool result = tryLayoutPacket(layout, layoutFunc);
-
-	if (!result) {
-		log.LineAttr prevAttr = representation.m_lineAttr;
-		representation.m_lineAttr.m_backColor = log.StdLogColor.Warning;
-		representation.m_lineAttr.m_iconIdx = log.StdLogIcon.Warning;
-		representation.addHyperText(
-			layout.m_size > layout.m_bufferSize ? // a header doesn't fit
-				$"Incomplete packet: \e[34m%1\e[m of \e[34m%2\e[m bytes"(layout.m_bufferSize, layout.m_size) :
-				$"Malformed packet: \e[34m%1"(std.getLastError().m_description)
-		);
-		representation.m_lineAttr = prevAttr;
-	}
-
-	representer.addRawBin(p, size);
-}
-
-bool tryLayoutPacket(
-	jnc.DynamicLayout* layout,
-	PacketLayoutFunc* layoutFunc
-) {
-	layoutFunc(layout, layout.m_bufferSize);
-	return true;
-
-catch:
-	layout.closeAllGroups();
-	return false;
-}
-
-void representPayloadPreview(
-	log.Representation* representation,
-	void const* p,
-	size_t size,
-	int payloadPreviewIconIdx = -1
-) {
-	representation.m_lineAttr.m_iconIdx = payloadPreviewIconIdx;
-	representation.m_lineAttr.m_flags = log.LineAttrFlags.TileIcon;
-	representation.m_lineAttr.m_textColor = ui.StdColor.BrightBlack;
-	representation.m_lineAttr.m_backColor = ui.ColorFlags.Undefined;
-	representation.addBinPreview(p, size);
+	representer.represent(layoutFunc~(, size), p, size);
 }
 
 //..............................................................................

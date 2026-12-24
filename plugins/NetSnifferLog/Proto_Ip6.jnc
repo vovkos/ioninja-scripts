@@ -71,7 +71,7 @@ void representIp6Digest(
 
 	default:
 		representation.addHyperText(formatIp6Digest(ipHdr));
-		representPayloadPreview(representation, p, size, payloadPreviewIconIdx);
+		log.representPayloadPreview(representation, p, size, payloadPreviewIconIdx);
 	}
 }
 

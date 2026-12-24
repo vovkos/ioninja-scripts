@@ -9,7 +9,6 @@ import "io_Mdns.jnc"
 import "log_Representation.jnc"
 import "log_DynamicLayoutRepresenter.jnc"
 import "log_Writer.jnc"
-import "std_Array.jnc"
 import "MdnsLogRecordCode.jnc"
 
 //..............................................................................
@@ -191,15 +190,7 @@ void representMdnsMessage(
 	uint_t foldFlags
 ) {
 	log.DynamicLayoutRepresenter representer(representation, foldFlags);
-	jnc.DynamicLayout layout(representer, p, size);
-	io.layoutMdnsMessage(layout);
-	representer.addRawBin(p, layout.m_size);
-
-catch:
-	representation.m_lineAttr.m_backColor = log.StdLogColor.Warning;
-	representation.m_lineAttr.m_iconIdx = log.StdLogIcon.Warning;
-	representation.addHyperText($"Malformed mDNS message: %1"(std.getLastError().m_description));
-	representation.addBin(p, size);
+	representer.represent(io.layoutMdnsMessage, p, size);
 }
 
 //..............................................................................

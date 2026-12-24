@@ -41,7 +41,7 @@ void representTcpDigest(
 	p += dataOffset;
 	size -= dataOffset;
 
-	representPayloadPreview(representation, p, size, payloadPreviewIconIdx);
+	log.representPayloadPreview(representation, p, size, payloadPreviewIconIdx);
 }
 
 string_t formatTcpDigest(

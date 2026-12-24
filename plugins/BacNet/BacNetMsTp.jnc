@@ -236,6 +236,7 @@ async void layoutBacNetMsTp(jnc.DynamicLayout* layout) {
 	[
 		displayName = "NPDU",
 		backColor = ui.StdColor.PastelYellow,
+		digestFunc = getBacNetNpduDigest,
 		foldFlag = 2,
 		binary
 	]
@@ -287,6 +288,13 @@ async void layoutBacNetMsTp(jnc.DynamicLayout* layout) {
 			}
 		}
 	}
+}
+
+string_t getBacNetNpduDigest(
+	void const* p,
+	size_t size
+) {
+	return $"%1 bytes"(size);
 }
 
 string_t getBacNetMsTpDigest(

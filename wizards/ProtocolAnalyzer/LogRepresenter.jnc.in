@@ -5,6 +5,7 @@
 
 import "log_Representation.jnc"
 import "log_DynamicLayoutRepresenter.jnc"
+import "log_Writer.jnc"
 import "$(protocolFile)"
 
 //..............................................................................
@@ -27,21 +28,50 @@ bool $(logRepresenterFunc)(
 	case $(protocol)LogRecordCode.TxPacket:
 	case $(protocol)LogRecordCode.RxPacket:
 		representation.m_lineAttr.m_iconIdx = log.StdLogIcon.TxPacket + recordCode - $(protocol)LogRecordCode.TxPacket;
+		representation.m_lineAttr.m_backColor = ui.StdColor.PastelGray;
+		representation.addHyperText($"\e[1m$(protocol)\e[m %1"(get$(protocol)Digest(p, size)));
+		break;
 
-		log.DynamicLayoutRepresenter representer(representation, foldFlags);
-		jnc.DynamicLayout layout(jnc.DynamicLayoutMode.Stream, representer, p, size);
-		jnc.Promise* promise = layout$(protocol)(layout);
-		if (layout.m_isIncomplete) {
-			representation.m_lineAttr.m_backColor = ui.StdColor.PastelYellow;
-			representation.m_lineAttr.m_iconIdx = log.StdLogIcon.Warning;
-			representation.addHyperText($"Incomplete $(protocol) packet: %1 of %2 bytes"(layout.m_bufferSize, layout.m_size));
-		} else if (promise.m_error) {
-			representation.m_lineAttr.m_backColor = ui.StdColor.PastelOrange;
-			representation.m_lineAttr.m_iconIdx = log.StdLogIcon.Warning;
-			representation.addHyperText($"$(protocol) parse error: %1"(promise.m_error.m_description));
-		} else
-			representer.addRawBin(p, layout.m_size);
+	case $(protocol)LogRecordCode.TxPacketDetails:
+	case $(protocol)LogRecordCode.RxPacketDetails:
+		representation.m_lineAttr.m_iconIdx = log.StdLogIcon.TxPacket + recordCode - $(protocol)LogRecordCode.TxPacketDetails;
 
+		log.DynamicLayoutRepresenter representer(representation, foldFlags, log.DynamicLayoutRepresenterFlags.NoRootFold);
+		representer.represent(
+			[](jnc.DynamicLayout* layout) {
+				layout$(protocol)(layout).blockingWait(); // rethrows errors
+			},
+			p,
+			size
+		);
+
+		break;
+
+	default:
+		return false;
+	}
+
+	return true;
+}
+
+// writes the records to show in the detail pane for the selected record of the main log
+
+bool $(logDetailizerFunc)(
+	log.Writer* writer,
+	uint64_t timestamp,
+	uint64_t recordCode,
+	void const* p,
+	size_t size
+) {
+	switch (recordCode) {
+	case $(protocol)LogRecordCode.TxPacket:
+	case $(protocol)LogRecordCode.RxPacket:
+		writer.write(
+			timestamp,
+			$(protocol)LogRecordCode.TxPacketDetails + (recordCode - $(protocol)LogRecordCode.TxPacket),
+			p,
+			size
+		);
 		break;
 
 	default:

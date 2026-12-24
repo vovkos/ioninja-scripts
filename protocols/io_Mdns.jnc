@@ -35,10 +35,7 @@ SocketAddress getMdnsGroupAddress(AddressFamily family) {
 
 // the mDNS log root group (packet templates ungroup it)
 
-void layoutMdnsMessage(
-	jnc.DynamicLayout* layout,
-	DnsRecordVisitor* visitor = null
-) {
+void layoutMdnsMessage(jnc.DynamicLayout* layout) {
 	dylayout (layout) {
 		[
 			displayName = "mDNS",
@@ -49,7 +46,7 @@ void layoutMdnsMessage(
 			root // root groups are for log only (ungrouped in packet templates)
 		]
 		dyfield message {
-			layoutDnsMessage(layout, DnsFlavor.Mdns,, visitor);
+			layoutDnsMessage(layout, DnsFlavor.Mdns);
 		}
 	}
 }
