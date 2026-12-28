@@ -74,7 +74,7 @@ enum EthernetType: uint16_t {
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 struct EthernetAddress {
-	[ displayName = "MAC" ]
+	[ name = "MAC" ]
 	uint8_t m_mac[6];
 
 	string_t getString() const {
@@ -111,24 +111,24 @@ bool errorcode EthernetAddress.parse(string_t s) {
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 [
-	displayName = "ETHERNET II",
-	digestFunc = formatEthernetDigest
+	name = "ETHERNET II",
+	digestFormatFunc = formatEthernetDigest
 ]
 struct EthernetHdr {
 	[
-		displayName = "Destination",
+		name = "Destination",
 		stringify
 	]
 	EthernetAddress m_dstAddress;
 
 	[
-		displayName = "Source",
+		name = "Source",
 		stringify
 	]
 	EthernetAddress m_srcAddress;
 
 	[ 
-		displayName = "Type",
+		name = "Type",
 		formatSpec = "0x%04X"
 	]
 	bigendian EthernetType m_type;
@@ -137,23 +137,23 @@ struct EthernetHdr {
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 [
-	displayName = "ETHERNET IEEE 802.3",
-	digestFunc = formatEthernetDigest
+	name = "ETHERNET IEEE 802.3",
+	digestFormatFunc = formatEthernetDigest
 ]
 struct EthernetHdr_ieee8023 {
 	[
-		displayName = "Destination",
+		name = "Destination",
 		stringify
 	]
 	EthernetAddress m_dstAddress;
 
 	[
-		displayName = "Source",
+		name = "Source",
 		stringify
 	]
 	EthernetAddress m_srcAddress;
 
-	[ displayName = "Length" ]
+	[ name = "Length" ]
 	bigendian uint16_t m_length;
 }
 

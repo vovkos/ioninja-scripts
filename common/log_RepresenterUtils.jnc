@@ -1,3 +1,5 @@
+import "jnc_BitArray.jnc"
+
 namespace log {
 
 //..............................................................................
@@ -13,6 +15,14 @@ typedef string_t ToStringFuncEx(
 typedef string_t IndexToStringFunc(size_t index);
 
 typedef void DynamicLayoutFunc(jnc.DynamicLayout* layout);
+
+// values of the "digest" attribute; without flags, a "name: value" line below the title
+
+bitflag enum Digest {
+	Title,     // in the title
+	ValueOnly, // no name
+	TitleValue = Title | ValueOnly,
+}
 
 string_t stdIndexToString(size_t index) {
 	return $"[%1]"(index);
@@ -41,11 +51,11 @@ string_t getDeferredBinLink(
 }
 
 string_t getDisplayName(jnc.ModuleItemDecl safe* decl) {
-	string_t name = decl.findAttributeValue("displayName");
+	string_t name = decl.findAttributeValue("name");
 	if (!name)
 		name = decl.m_name;
 
-	string_t attr = decl.findAttributeValue("displayNameAttr");
+	string_t attr = decl.findAttributeValue("nameStyle");
 	return attr ? $"%1%2\e[m"(attr, name) : name;
 }
 
@@ -54,9 +64,22 @@ string_t getDigest(
 	void const* p,
 	size_t size
 ) {
-	ToStringFuncEx* digestFunc = decl.findAttributeValue("digestFunc");
-	return digestFunc ? digestFunc(p, size, decl) : null;
+	ToStringFuncEx* formatFunc = decl.findAttributeValue("digestFormatFunc");
+	return formatFunc ? formatFunc(p, size, decl) : null;
 }
+
+jnc.DataPtrType* getStoragePtrType(
+	jnc.Type safe* type,
+	jnc.PtrTypeFlags ptrTypeFlags,
+	uint_t bitOffset,
+	uint_t bitCount
+) {
+	return (ptrTypeFlags & jnc.PtrTypeFlags.BitField) ?
+		type.getDataPtrType(bitOffset, bitCount,,, ptrTypeFlags) :
+		type.getDataPtrType(,, ptrTypeFlags);
+}
+
+// the "type" attribute only affects the value string, not the size or the layout
 
 string_t getValueString(
 	jnc.ModuleItemDecl safe* decl,
@@ -71,35 +94,36 @@ string_t getValueString(
 		return formatFunc(p, type.m_size, decl);
 
 	string_t formatSpec = decl.findAttributeValue("formatSpec");
-	jnc.Type* displayType = decl.findAttributeValue("displayType");
+	jnc.Type* displayType = decl.findAttributeValue("type");
 	if (!displayType)
 		displayType = type;
 
 	if (!(ptrTypeFlags & (jnc.PtrTypeFlags.BitField | jnc.PtrTypeFlags.BigEndian)))
 		return displayType.getValueString(p, formatSpec);
 
-	jnc.DataPtrType* ptrType = (ptrTypeFlags & jnc.PtrTypeFlags.BitField) ?
-		type.getDataPtrType(bitOffset, bitCount,,, ptrTypeFlags) :
-		type.getDataPtrType(,, ptrTypeFlags);
-
+	jnc.DataPtrType* ptrType = getStoragePtrType(type, ptrTypeFlags, bitOffset, bitCount);
 	return displayType.getValueString(ptrType.load(p), formatSpec);
 }
+
+// for bit arrays, bitOffset is that of the element, and p points to its unit
 
 ToStringFunc* getElementValueStringFunc(
 	jnc.ModuleItemDecl safe* decl,
 	jnc.Type safe* type,
-	jnc.PtrTypeFlags ptrTypeFlags = 0
+	jnc.PtrTypeFlags ptrTypeFlags = 0,
+	uint_t bitOffset = 0,
+	uint_t bitCount = 0
 ) {
-	ToStringFuncEx* formatFunc = decl.findAttributeValue("valueFormatFunc");
+	ToStringFuncEx* formatFunc = decl.findAttributeValue("elementFormatFunc");
 	if (formatFunc)
 		return formatFunc~(, type.m_size, decl);
 
-	string_t formatSpec = decl.findAttributeValue("valueFormatSpec");
-	jnc.Type* displayType = decl.findAttributeValue("valueDisplayType");
+	string_t formatSpec = decl.findAttributeValue("elementFormatSpec");
+	jnc.Type* displayType = decl.findAttributeValue("elementType");
 	if (!displayType)
 		displayType = type;
 
-	if (!(ptrTypeFlags & jnc.PtrTypeFlags.BigEndian)) {
+	if (!(ptrTypeFlags & (jnc.PtrTypeFlags.BitField | jnc.PtrTypeFlags.BigEndian))) {
 		// choose the correct overload
 		typedef string_t GetValueStringFunc(
 			void const* p,
@@ -110,13 +134,81 @@ ToStringFunc* getElementValueStringFunc(
 		return func~(, formatSpec);
 	}
 
-	jnc.DataPtrType* ptrType = type.getDataPtrType(,, ptrTypeFlags); // the storage type, see getValueString
+	jnc.DataPtrType* ptrType = getStoragePtrType(type, ptrTypeFlags, bitOffset, bitCount);
 	return [=] string_t (void const* p) {
 		return displayType.getValueString(ptrType.load(p), formatSpec);
 	};
 }
 
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+// bit arrays occupy whole units of the base type
+
+size_t getBitArraySize(
+	jnc.Type safe* type,
+	jnc.PtrTypeFlags ptrTypeFlags,
+	uint_t bitOffset,
+	uint_t bitCount,
+	size_t elementCount
+) {
+	if (!elementCount)
+		return 0;
+
+	jnc.BitArrayPos lastPos = jnc.getBitArrayPos(
+		type.m_size * 8,
+		bitOffset,
+		bitCount,
+		elementCount - 1,
+		(ptrTypeFlags & jnc.PtrTypeFlags.BigEndian) != 0
+	);
+
+	return (lastPos.m_unitIdx + 1) * type.m_size;
+}
+
+size_t getFieldSize(jnc.Field* field) {
+	return field.m_bitArrayElementCount ?
+		getBitArraySize(
+			field.m_type,
+			field.m_ptrTypeFlags,
+			field.m_bitOffset,
+			field.m_bitCount,
+			field.m_bitArrayElementCount
+		) :
+		field.m_type.m_size;
+}
+
+// like other arrays in structs, represented with a single value
+
+string_t getBitArrayFieldValueString(
+	jnc.Field* field,
+	void const* p,
+	size_t size
+) {
+	ToStringFuncEx* formatFunc = field.findAttributeValue("formatFunc");
+	return formatFunc ?
+		formatFunc(p, size, field) :
+		field.getValueString(p, field.findAttributeValue("formatSpec"));
+}
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+string_t getLayoutErrorString(
+	jnc.DynamicLayout* layout,
+	std.Error const* error
+) {
+	return layout.m_isIncomplete ?
+		$"Incomplete packet: \e[34m%1\e[m of \e[34m%2\e[m bytes"(layout.m_bufferSize, layout.m_size) :
+		$"Malformed packet: \e[34m%1"(error.m_description);
+}
+
+void representLayoutError(
+	Representation* representation,
+	string_t error
+) {
+	representation.m_lineAttr.m_backColor = StdLogColor.Warning;
+	representation.m_lineAttr.m_iconIdx = StdLogIcon.Warning;
+	representation.addHyperText(error);
+}
 
 // a single gray line of hex + ASCII, below a packet digest
 

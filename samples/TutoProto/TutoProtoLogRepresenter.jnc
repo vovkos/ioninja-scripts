@@ -5,6 +5,7 @@
 
 import "log_Representation.jnc"
 import "log_DynamicLayoutRepresenter.jnc"
+import "log_DynamicLayoutDigestRepresenter.jnc"
 import "log_Writer.jnc"
 
 //..............................................................................
@@ -20,8 +21,8 @@ bool representTutoProtoLog(
 
 	switch (recordCode) {
 	case TutoProtoLogRecordCode.Packet:
-		representation.m_lineAttr.m_backColor = ui.StdColor.PastelGray;
-		representation.addHyperText($"\e[1mTutoProto\e[m %1"(getTutoProtoDigest(p, size)));
+		log.DynamicLayoutDigestRepresenter representer(representation);
+		representer.represent(layoutTutoProtoPacket, p, size);
 		break;
 
 	case TutoProtoLogRecordCode.PacketDetails:

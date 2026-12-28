@@ -29,26 +29,26 @@ enum ArpOpcode: uint16_t {
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 [
-	displayName = "ARP",
-	digestFunc = formatArpDigest
+	name = "ARP",
+	digestFormatFunc = formatArpDigest
 ]
 struct ArpHdr {
-	[ displayName = "Hardware type" ]
+	[ name = "Hardware type" ]
 	bigendian ArpHardwareType m_hardwareType;
 
 	[
-		displayName = "Protocol type",
+		name = "Protocol type",
 		formatSpec = "0x%04X"
 	]
 	bigendian EthernetType m_protocolType;
 
-	[ displayName = "Hardware size" ]
+	[ name = "Hardware size" ]
 	uint8_t m_hardwareLength;
 
-	[ displayName = "Protocol size" ]
+	[ name = "Protocol size" ]
 	uint8_t m_protocolLength;
 
-	[ displayName = "Opcode" ]
+	[ name = "Opcode" ]
 	bigendian ArpOpcode m_opcode;
 }
 

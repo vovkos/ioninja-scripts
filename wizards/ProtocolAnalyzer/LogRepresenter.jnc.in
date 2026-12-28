@@ -5,6 +5,7 @@
 
 import "log_Representation.jnc"
 import "log_DynamicLayoutRepresenter.jnc"
+import "log_DynamicLayoutDigestRepresenter.jnc"
 import "log_Writer.jnc"
 import "$(protocolFile)"
 
@@ -28,8 +29,9 @@ bool $(logRepresenterFunc)(
 	case $(protocol)LogRecordCode.TxPacket:
 	case $(protocol)LogRecordCode.RxPacket:
 		representation.m_lineAttr.m_iconIdx = log.StdLogIcon.TxPacket + recordCode - $(protocol)LogRecordCode.TxPacket;
-		representation.m_lineAttr.m_backColor = ui.StdColor.PastelGray;
-		representation.addHyperText($"\e[1m$(protocol)\e[m %1"(get$(protocol)Digest(p, size)));
+
+		log.DynamicLayoutDigestRepresenter representer(representation);
+		representer.represent(layout$(protocol)Sync, p, size);
 		break;
 
 	case $(protocol)LogRecordCode.TxPacketDetails:
@@ -37,14 +39,7 @@ bool $(logRepresenterFunc)(
 		representation.m_lineAttr.m_iconIdx = log.StdLogIcon.TxPacket + recordCode - $(protocol)LogRecordCode.TxPacketDetails;
 
 		log.DynamicLayoutRepresenter representer(representation, foldFlags, log.DynamicLayoutRepresenterFlags.NoRootFold);
-		representer.represent(
-			[](jnc.DynamicLayout* layout) {
-				layout$(protocol)(layout).blockingWait(); // rethrows errors
-			},
-			p,
-			size
-		);
-
+		representer.represent(layout$(protocol)Sync, p, size);
 		break;
 
 	default:
@@ -52,6 +47,10 @@ bool $(logRepresenterFunc)(
 	}
 
 	return true;
+}
+
+void layout$(protocol)Sync(jnc.DynamicLayout* layout) {
+	layout$(protocol)(layout).blockingWait(); // rethrows errors
 }
 
 // writes the records to show in the detail pane for the selected record of the main log

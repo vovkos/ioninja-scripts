@@ -3,6 +3,8 @@
 // OSDP definitions
 //
 
+import "log_RepresenterUtils.jnc"
+
 //..............................................................................
 
 enum OsdpChar: char {
@@ -29,27 +31,31 @@ enum OsdpDirection: uint8_t {
 pragma(Alignment, 1);
 
 struct OsdpHdr {
-	[ displayName = "SOM" ]
+	[ name = "SOM" ]
 	OsdpChar m_som;
 
-	[ displayName = "Address" ]
+	[
+		name = "Address",
+		digest = log.Digest.TitleValue,
+		digestFormatFunc = formatOsdpAddressDigest
+	]
 	uchar_t m_address   : 7;
 
 	[
-		displayName = "Direction",
-		displayType = typeof(OsdpDirection)
+		name = "Direction",
+		type = typeof(OsdpDirection)
 	]
 	uchar_t m_direction : 1;
 
-	[ displayName = "Length" ]
+	[ name = "Length" ]
 	uint16_t m_length;
 
-	[ displayName = "Sequence" ]
+	[ name = "Sequence" ]
 	uchar_t m_sqn  : 2;
 
 	[
-		displayName = "Control",
-		displayType = typeof(OsdpCtrl)
+		name = "Control",
+		type = typeof(OsdpCtrl)
 	]
 	uchar_t m_ctrl : 6;
 }
@@ -57,11 +63,11 @@ struct OsdpHdr {
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 struct OsdpScbHdr {
-	[ displayName = "SCB length" ]
+	[ name = "SCB length" ]
 	uchar_t m_length;
 
 	[
-		displayName = "SCB type",
+		name = "SCB type",
 		formatSpec = "0x%02X"
 	]
 	uchar_t m_type;
@@ -126,7 +132,11 @@ enum OsdpCmdReplyCode: uchar_t {
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 struct OsdpCmdReply {
-	[ displayName = "Command/Reply Code" ]
+	[
+		name = "Command/Reply Code",
+		formatSpec = "0x%02X",
+		digest = log.Digest.TitleValue
+	]
 	OsdpCmdReplyCode m_code;
 }
 
@@ -134,16 +144,16 @@ struct OsdpCmdReply {
 
 struct OsdpCrc {
 	[
-		displayName = "CRC",
-		formatSpec  = "0x%04X"
+		name = "CRC",
+		formatSpec = "0x%04X"
 	]
 	uint16_t m_crc;
 }
 
 struct OsdpChecksum {
 	[
-		displayName = "Checksum",
-		formatSpec  = "0x%02X"
+		name = "Checksum",
+		formatSpec = "0x%02X"
 	]
 	uint8_t m_checksum;
 }
@@ -154,7 +164,7 @@ struct OsdpChecksum {
 
 [
 	packetTemplate,
-	displayName = "OSDP",
+	name = "OSDP",
 	fixedSize
 ]
 void layoutOsdpPacket(jnc.DynamicLayout* layout) {
@@ -166,7 +176,7 @@ void layoutOsdpPacket(jnc.DynamicLayout* layout) {
 
 	[
 		backColor = ui.StdColor.PastelYellow,
-		digestFunc = getOsdpDataDigest,
+		digestFormatFunc = formatOsdpDataDigest,
 		foldFlag = 2,
 		binary
 	]
@@ -174,10 +184,9 @@ void layoutOsdpPacket(jnc.DynamicLayout* layout) {
 
 	dylayout (layout) {
 		[
-			displayName = "OSDP",
-			displayNameAttr = "\e[1m",
+			name = "OSDP",
+			nameStyle = "\e[1m",
 			backColor = ui.StdColor.PastelGray,
-			digestFunc = getOsdpDigest,
 			foldFlag = 1,
 			root
 		]
@@ -192,7 +201,7 @@ void layoutOsdpPacket(jnc.DynamicLayout* layout) {
 				if (scbHdr.m_length > sizeof(OsdpScbHdr))
 					[
 						@DataAttr,
-						displayName = "SCB data"
+						name = "SCB data"
 					]
 					dyfield char scbData[scbHdr.m_length - sizeof(OsdpScbHdr)];
 			}
@@ -207,7 +216,8 @@ void layoutOsdpPacket(jnc.DynamicLayout* layout) {
 			if (layout.m_size + trailerSize < hdr.m_length)
 				[
 					@DataAttr,
-					displayName = "Data"
+					name = "Data",
+					digest
 				]
 				dyfield char data[hdr.m_length - trailerSize - layout.m_size];
 
@@ -225,24 +235,12 @@ size_t getOsdpTrailerSize(OsdpHdr const* hdr) {
 	return (hdr.m_ctrl & OsdpCtrl.Crc) ? sizeof(OsdpCrc) : sizeof(OsdpChecksum);
 }
 
-OsdpCmdReply const* getOsdpCmdReply(OsdpHdr const* hdr) {
-	void const* p = hdr + 1;
-	return (OsdpCmdReply const*)((hdr.m_ctrl & OsdpCtrl.Scb) ? p + ((OsdpScbHdr const*)p).m_length : p);
+string_t formatOsdpAddressDigest(void const* p) {
+	OsdpHdr const* hdr = (OsdpHdr const*)(p - offsetof(OsdpHdr.m_address));
+	return $"%1 \e[34m%2\e[m"(hdr.m_direction ? "\u2190" : "\u2192", hdr.m_address);
 }
 
-string_t getOsdpDigest(
-	void const* p,
-	size_t size
-) {
-	OsdpHdr const* hdr = (OsdpHdr const*)p;
-	return $"%1 %2 \e[34m%3\e[m"(
-		typeof(OsdpCmdReplyCode).getValueName(getOsdpCmdReply(hdr).m_code, "0x%02X"),
-		hdr.m_direction ? "\u2190" : "\u2192",
-		hdr.m_address
-	);
-}
-
-string_t getOsdpDataDigest(
+string_t formatOsdpDataDigest(
 	void const* p,
 	size_t size
 ) {

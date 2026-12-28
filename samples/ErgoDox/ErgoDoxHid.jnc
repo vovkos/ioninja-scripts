@@ -44,7 +44,7 @@ enum Command: uchar_t {
 
 [
 	packetTemplate,
-	displayName = "Ergodox HID command",
+	name = "Ergodox HID command",
 	fixedSize
 ]
 struct OutputReport {

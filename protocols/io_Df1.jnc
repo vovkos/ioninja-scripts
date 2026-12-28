@@ -4,6 +4,7 @@
 //
 
 import "ui_Color.jnc"
+import "log_RepresenterUtils.jnc"
 import "std_String.jnc"
 import "crc8.jnc"
 import "crc16.jnc"
@@ -239,49 +240,55 @@ enum Df1RemoteStatus: uchar_t {
 // App message layer
 
 struct Df1AppMsgHdr {
-	[ displayName = "Destination"]
+	[
+		name = "Destination",
+		digest = log.Digest.TitleValue,
+		digestFormatFunc = formatDf1AppMsgHdrDigest
+	]
 	uchar_t m_destination;
 
-	[ displayName = "Source"]
+	[ name = "Source"]
 	uchar_t m_source;
 
 	[
-		displayName = "Command",
-		displayType = typeof(Df1CmdPrefix)
+		name = "Command",
+		type = typeof(Df1CmdPrefix),
+		digest = log.Digest.TitleValue,
+		digestFormatFunc = formatDf1CommandDigest
 	]
 	uchar_t m_command : 4;
 
-	[ displayName = "Reserved"]
+	[ name = "Reserved"]
 	uchar_t m_reserved : 1;
 
 	[
-		displayName = "Priority",
-		displayType = typeof(Df1CmdPriority)
+		name = "Priority",
+		type = typeof(Df1CmdPriority)
 	]
 	uchar_t m_priority : 1;
 
 	[
-		displayName = "Direction",
-		displayType = typeof(Df1CmdDirection)
+		name = "Direction",
+		type = typeof(Df1CmdDirection)
 	]
 	uchar_t m_direction : 1;
 
-	[ displayName = "Reserved"]
+	[ name = "Reserved"]
 	uchar_t m_reserved2 : 1;
 
 	[
-		displayName = "Local status",
-		displayType = typeof(Df1LocalStatus)
+		name = "Local status",
+		type = typeof(Df1LocalStatus)
 	]
 	uchar_t m_localStatus : 4;
 
 	[
-		displayName = "Remote status",
-		displayType = typeof(Df1RemoteStatus)
+		name = "Remote status",
+		type = typeof(Df1RemoteStatus)
 	]
 	uchar_t m_remoteStatus : 4;
 
-	[ displayName = "Transaction ID"]
+	[ name = "Transaction ID"]
 	uint16_t m_transactionId;
 }
 
@@ -290,7 +297,10 @@ struct Df1AppMsgHdr {
 // CMD + FNC layer
 
 struct Df1ApplyPortConfiguration {
-	[ displayName = "Port count"]
+	[
+		name = "Port count",
+		digest
+	]
 	uchar_t m_count;
 }
 
@@ -304,26 +314,37 @@ enum Df1PlcMode: uchar_t {
 }
 
 struct Df1ChangeMode {
-	[ displayName = "Mode"]
+	[
+		name = "Mode",
+		digest
+	]
 	Df1PlcMode m_mode;
 }
 
 struct Df1CloseFile {
-	[ displayName = "Tag"]
+	[
+		name = "Tag",
+		digest
+	]
 	uint16_t m_tag;
 }
 
 struct Df1ModifyPlc2CompatibilityFile {
 	[
-		displayName = "Link ID",
-		noDigest
+		name = "Link ID"
 	]
 	uchar_t m_linkId;
 
-	[ displayName = "Node address"]
+	[
+		name = "Node address",
+		digest
+	]
 	uchar_t m_address;
 
-	[ displayName = "File number"]
+	[
+		name = "File number",
+		digest
+	]
 	uint16_t m_fileNumber;
 }
 
@@ -348,81 +369,130 @@ enum Df1FileType: uchar_t {
 }
 
 struct Df1OpenFile {
-	[ displayName = "Protection"]
+	[
+		name = "Protection",
+		digest
+	]
 	Df1FileProtection m_protection;
 
-	[ displayName = "File number"]
+	[
+		name = "File number",
+		digest
+	]
 	uint16_t m_fileNumber;
 
-	[ displayName = "File type"]
+	[
+		name = "File type",
+		digest
+	]
 	Df1FileType m_fileType;
 }
 
 struct Df1FileReadWrite {
-	[ displayName = "Packet offset"]
+	[
+		name = "Packet offset",
+		digest
+	]
 	uint16_t m_offset;
 
-	[ displayName = "Total trans"]
+	[
+		name = "Total trans",
+		digest
+	]
 	uint16_t m_total;
 }
 
 struct Df1Read {
-	[ displayName = "Address"]
+	[
+		name = "Address",
+		digest
+	]
 	uint16_t m_address;
 
-	[ displayName = "Data size"]
+	[
+		name = "Data size",
+		digest
+	]
 	uchar_t m_dataSize;
 }
 
 struct Df1Write {
-	[ displayName = "Address"]
+	[
+		name = "Address",
+		digest
+	]
 	uint16_t m_address;
 }
 
 struct Df1PhysicalRead {
-	[ displayName = "Physical address"]
+	[
+		name = "Physical address",
+		digest
+	]
 	uint32_t m_address;
 
-	[ displayName = "Data size"]
+	[
+		name = "Data size",
+		digest
+	]
 	uchar_t m_dataSize;
 }
 
 struct Df1PhysicalWrite {
-	[ displayName = "Physical address"]
+	[
+		name = "Physical address",
+		digest
+	]
 	uint32_t m_address;
 }
 
 struct Df1ProtectedTypedReadWrite {
-	[ displayName = "Data size"]
+	[
+		name = "Data size",
+		digest
+	]
 	uchar_t m_dataSize;
 
-	[ displayName = "Tag"]
+	[
+		name = "Tag",
+		digest
+	]
 	uint16_t m_tag;
 
-	[ displayName = "Offset"]
+	[
+		name = "Offset",
+		digest
+	]
 	uint16_t m_offset;
 
 	[
-		displayName = "File type",
-		noDigest
+		name = "File type"
 	]
 	Df1FileType m_fileType;
 }
 
 struct Df1ProtectedTypedLogicalReadWrite {
-	[ displayName = "Data size"]
+	[
+		name = "Data size",
+		digest
+	]
 	uchar_t m_dataSize;
 
-	[ displayName = "File number"]
+	[
+		name = "File number",
+		digest,
+		digestName = "Address",
+		digestFormatFunc = formatDf1LogicalAddressDigest
+	]
 	uchar_t m_fileNumber;
 
-	[ displayName = "File type"]
+	[ name = "File type" ]
 	Df1FileType m_fileType;
 
-	[ displayName = "Element number"]
+	[ name = "Element number" ]
 	uchar_t m_elementNumber;
 
-	[ displayName = "Sub-element number"]
+	[ name = "Sub-element number" ]
 	uchar_t m_subElementNumber;
 }
 
@@ -435,41 +505,59 @@ enum Df1CpuMode: uchar_t {
 
 struct Df1SetCpuMode {
 	[
-		displayName = "CPU mode",
-		displayType = typeof(Df1CpuMode)
+		name = "CPU mode",
+		type = typeof(Df1CpuMode),
+		digest
 	]
 	uchar_t m_mode : 2;
 
 	[
-		displayName = "Unused",
-		noDigest
+		name = "Unused"
 	]
 	uchar_t m_unused : 6;
 }
 
 struct Df1SetEnqs {
-	[ displayName = "Max ENQs" ]
+	[
+		name = "Max ENQs",
+		digest
+	]
 	uchar_t m_enqLimit;
 }
 
 struct Df1SetNaks {
-	[ displayName = "Max NAKs" ]
+	[
+		name = "Max NAKs",
+		digest
+	]
 	uchar_t m_nakLimit;
 }
 
 struct Df1SetTimeout {
-	[ displayName = "Max ACK timeout" ]
+	[
+		name = "Max ACK timeout",
+		digest
+	]
 	uchar_t m_timeout;
 }
 
 struct Df1SetVariables {
-	[ displayName = "Max ACK timeout" ]
+	[
+		name = "Max ACK timeout",
+		digest
+	]
 	uchar_t m_timeout;
 
-	[ displayName = "Max NAKs" ]
+	[
+		name = "Max NAKs",
+		digest
+	]
 	uchar_t m_nakLimit;
 
-	[ displayName = "Max ENQs" ]
+	[
+		name = "Max ENQs",
+		digest
+	]
 	uchar_t m_enqLimit;
 }
 
@@ -479,8 +567,10 @@ struct Df1SetVariables {
 
 struct Df1Bcc {
 	[
-		displayName = "BCC",
-		formatFunc = formatDf1Bcc
+		name = "BCC",
+		formatFunc = formatDf1Bcc,
+		digest = log.Digest.TitleValue,
+		digestFormatFunc = formatDf1BccDigest
 	]
 	uint8_t m_bcc;
 
@@ -492,14 +582,16 @@ struct Df1Bcc {
 
 struct Df1Crc {
 	[
-		displayName = "ETX",
+		name = "ETX",
 		formatSpec = "0x%02X"
 	]
 	uint8_t m_etx;
 
 	[
-		displayName = "CRC",
-		formatFunc = formatDf1Crc
+		name = "CRC",
+		formatFunc = formatDf1Crc,
+		digest = log.Digest.TitleValue,
+		digestFormatFunc = formatDf1CrcDigest
 	]
 	uint16_t m_crc;
 
@@ -517,6 +609,11 @@ string_t formatDf1Bcc(void const* p) {
 		$"0x%02X\e[m [\e[31mERROR\e[m] - expected 0x%02X"(bcc.m_bcc, expected);
 }
 
+string_t formatDf1BccDigest(void const* p) {
+	Df1Bcc const* bcc = (Df1Bcc const*)p;
+	return bcc.m_bcc == bcc.calcBcc() ? "" : "[\e[31mBCC ERROR\e[m]";
+}
+
 string_t formatDf1Crc(void const* p) {
 	Df1Crc const* crc = (Df1Crc const*)(p - offsetof(Df1Crc.m_crc));
 	uint16_t expected = crc.calcCrc();
@@ -525,10 +622,14 @@ string_t formatDf1Crc(void const* p) {
 		$"0x%04X\e[m [\e[31mERROR\e[m] - expected 0x%04X"(crc.m_crc, expected);
 }
 
+string_t formatDf1CrcDigest(void const* p) {
+	Df1Crc const* crc = (Df1Crc const*)(p - offsetof(Df1Crc.m_crc));
+	return crc.m_crc == crc.calcCrc() ? "" : "[\e[31mCRC ERROR\e[m]";
+}
+
 //..............................................................................
 
-// one layout for log representation and digests (see Df1DigestSink); kind must
-// not be a mere control sequence; throws on a malformed frame
+// kind must not be a mere control sequence; throws on a malformed frame
 
 void layoutDf1Frame(
 	jnc.DynamicLayout* layout,
@@ -545,11 +646,9 @@ void layoutDf1Frame(
 
 	dylayout (layout) {
 		[
-			displayName = getDf1FrameName(kind),
-			displayNameAttr = "\e[1m",
+			name = getDf1FrameName(kind),
+			nameStyle = "\e[1m",
 			backColor = ui.StdColor.PastelGray,
-			digestFunc = getDf1FrameDigest,
-			kind = kind,
 			foldFlag = 1,
 			root
 		]
@@ -557,14 +656,16 @@ void layoutDf1Frame(
 			if (isSoh || kind == Df1FrameKind.EnqStn)
 				[
 					@LinkAttr,
-					displayName = "Station"
+					name = "Station",
+					digest = log.Digest.Title,
+					digestFormatFunc = kind == Df1FrameKind.EnqStn ? formatDf1PollStationDigest : null
 				]
 				dyfield uint8_t station;
 
 			if (kind == Df1FrameKind.SohCrc)
 				[
 					@LinkAttr,
-					displayName = "STX",
+					name = "STX",
 					formatSpec = "0x%02X"
 				]
 				dyfield uint8_t stx;
@@ -626,9 +727,11 @@ void layoutDf1AppMsg(
 					throw "DF1 function code is missing";
 
 				[
-					displayName = "Function",
+					name = "Function",
 					backColor = ui.StdColor.PastelOrange,
 					formatFunc = formatDf1Fnc,
+					digest = log.Digest.TitleValue,
+					digestFormatFunc = formatDf1FncDigest,
 					command = (uint_t)hdr.m_command
 				]
 				dyfield uint8_t fnc;
@@ -741,11 +844,12 @@ void layoutDf1AppMsg(
 
 		if (layout.m_size < end)
 			[
-				displayName = "Data",
+				name = "Data",
 				backColor = ui.StdColor.PastelYellow,
-				digestFunc = getDf1DataDigest,
+				digestFormatFunc = formatDf1DataDigest,
 				foldFlag = 2,
-				binary
+				binary,
+				digest
 			]
 			dyfield char data[end - layout.m_size];
 	}
@@ -760,6 +864,31 @@ bool isDf1FncCommand(uint_t command) {
 		command == Df1CmdPrefix.Command0F;
 }
 
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+// formatters for details & digests
+
+string_t formatDf1PollStationDigest(void const* p) {
+	return $"%1 Poll request"(*(uint8_t const*)p);
+}
+
+string_t formatDf1AppMsgHdrDigest(void const* p) {
+	Df1AppMsgHdr const* hdr = (Df1AppMsgHdr const*)p;
+	return $"TID: %1 %2 \u2192 %3"(hdr.m_transactionId, hdr.m_source, hdr.m_destination);
+}
+
+// commands with a function code are represented by the function
+
+string_t formatDf1CommandDigest(void const* p) {
+	Df1AppMsgHdr const* hdr = (Df1AppMsgHdr const*)(p - offsetof(Df1AppMsgHdr.m_command));
+	return hdr.m_direction == Df1CmdDirection.Command && isDf1FncCommand(hdr.m_command) ?
+		"" :
+		$"%1 %2"(
+			typeof(Df1CmdPrefix).getValueName(hdr.m_command, "0x%02X"),
+			formatDf1StatusDigest(hdr)
+		);
+}
+
 string_t formatDf1Fnc(
 	void const* p,
 	size_t size,
@@ -770,173 +899,28 @@ string_t formatDf1Fnc(
 	return $"0x%02X - %2"(fnc, typeof(Df1CmdFnc).getValueName(command << 8 | fnc, "0x%04X"));
 }
 
-string_t getDf1DataDigest(
-	void const* p,
-	size_t size
-) {
-	return $"%1 bytes"(size);
-}
-
-// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
-
-// picks the parts of a frame to be shown in a digest
-
-class Df1DigestSink: jnc.DynamicLayoutSink {
-	uint8_t const* m_station;
-	uint8_t const* m_fnc;
-	Df1AppMsgHdr const* m_hdr;
-	string_t m_params;
-	void const* m_data;
-	size_t m_dataSize;
-
-	// consecutive fields without dynamic attributes arrive as a single struct
-
-	override jnc.DynamicLayoutSinkResult errorcode onStruct(
-		jnc.StructType* structType,
-		size_t offset,
-		void const* p
-	);
-
-	override jnc.DynamicLayoutSinkResult errorcode onField(
-		jnc.ModuleItemDecl* decl,
-		jnc.Type* type,
-		jnc.PtrTypeFlags ptrTypeFlags,
-		size_t offset,
-		void const* p
-	);
-
-	override jnc.DynamicLayoutSinkResult errorcode onArray(
-		jnc.ModuleItemDecl* decl,
-		jnc.Type* type,
-		size_t elementCount,
-		jnc.PtrTypeFlags ptrTypeFlags,
-		size_t offset,
-		void const* p
-	);
-
-protected:
-	void pickField(
-		string_t name,
-		jnc.Type* type,
-		void const* p
+string_t formatDf1FncDigest(void const* p) {
+	Df1AppMsgHdr const* hdr = (Df1AppMsgHdr const*)p - 1; // the function code follows the header
+	return $"%1 %2"(
+		typeof(Df1CmdFnc).getValueName(hdr.m_command << 8 | *(uint8_t const*)p, "0x%04X"),
+		formatDf1StatusDigest(hdr)
 	);
 }
 
-jnc.DynamicLayoutSinkResult errorcode Df1DigestSink.onStruct(
-	jnc.StructType* structType,
-	size_t offset,
-	void const* p
-) {
-	size_t count = structType.m_fieldCount;
-	for (size_t i = 0; i < count; i++) {
-		jnc.Field* field = structType.m_fieldArray[i];
-		pickField(field.m_name, field.m_type, p + field.m_offset);
-	}
-
-	return jnc.DynamicLayoutSinkResult.Continue;
-}
-
-jnc.DynamicLayoutSinkResult errorcode Df1DigestSink.onField(
-	jnc.ModuleItemDecl* decl,
-	jnc.Type* type,
-	jnc.PtrTypeFlags ptrTypeFlags,
-	size_t offset,
-	void const* p
-) {
-	pickField(decl.m_name, type, p);
-	return jnc.DynamicLayoutSinkResult.Continue;
-}
-
-void Df1DigestSink.pickField(
-	string_t name,
-	jnc.Type* type,
-	void const* p
-) {
-	switch (name) {
-	case "station":
-		m_station = p;
-		break;
-
-	case "hdr":
-		m_hdr = (Df1AppMsgHdr const*)p;
-		break;
-
-	case "fnc":
-		m_fnc = p;
-		break;
-
-	case "params":
-		m_params = formatDf1Params(dynamic (jnc.StructType*)type, p);
-		break;
-	}
-}
-
-jnc.DynamicLayoutSinkResult errorcode Df1DigestSink.onArray(
-	jnc.ModuleItemDecl* decl,
-	jnc.Type* type,
-	size_t elementCount,
-	jnc.PtrTypeFlags ptrTypeFlags,
-	size_t offset,
-	void const* p
-) {
-	m_data = p; // the only array in the layout
-	m_dataSize = elementCount;
-	return jnc.DynamicLayoutSinkResult.Continue;
-}
-
-// "name:\tvalue" lines
-
-string_t formatDf1Params(
-	jnc.StructType* type,
-	void const* p
-) {
-	if (type == typeof(Df1ProtectedTypedLogicalReadWrite)) {
-		Df1ProtectedTypedLogicalReadWrite const* params = (Df1ProtectedTypedLogicalReadWrite const*)p;
-		return $"Address:\t%1\nData size:\t%2"(formatDf1LogicalAddress(params), params.m_dataSize);
-	}
-
-	std.StringBuilder string;
-
-	size_t count = type.m_fieldCount;
-	for (size_t i = 0; i < count; i++) {
-		jnc.Field* field = type.m_fieldArray[i];
-		if (field.findAttribute("noDigest"))
-			continue;
-
-		if (string.m_length)
-			string.append('\n');
-
-		string.append($"%1:\t%2"(
-			field.findAttributeValue("displayName"),
-			formatDf1Param(field, p + field.m_offset)
-		));
-	}
-
-	return string.detachString();
-}
-
-string_t formatDf1Param(
-	jnc.Field* field,
-	void const* p
-) {
-	jnc.Type* type = field.findAttributeValue("displayType");
-	if (!type)
-		type = field.m_type;
-
-	jnc.EnumType* enumType = dynamic (jnc.EnumType*)type;
-	if (!enumType)
-		return field.getValueString(p);
-
-	if (!(field.m_ptrTypeFlags & jnc.PtrTypeFlags.BitField))
-		return enumType.getValueName(p, "%d");
-
-	jnc.DataPtrType* ptrType = field.m_type.getDataPtrType(field.m_bitOffset, field.m_bitCount,,, field.m_ptrTypeFlags);
-	return enumType.getValueName(ptrType.load(p), "%d");
+string_t formatDf1StatusDigest(Df1AppMsgHdr const* hdr) {
+	return
+		hdr.m_localStatus ? $"(LOCAL ERROR: \e[31m%1\e[m)"(typeof(Df1LocalStatus).getValueName(hdr.m_localStatus, "%d")) :
+		hdr.m_remoteStatus ? $"(REMOTE ERROR: \e[31m%1\e[m)"(typeof(Df1RemoteStatus).getValueName(hdr.m_remoteStatus, "%d")) :
+		hdr.m_direction == Df1CmdDirection.Command ? "(command)" :
+		"(reply)";
 }
 
 // the data table notation, e.g., N7:0 or T4:1.2
 
-string_t formatDf1LogicalAddress(Df1ProtectedTypedLogicalReadWrite const* params) {
+string_t formatDf1LogicalAddressDigest(void const* p) {
+	Df1ProtectedTypedLogicalReadWrite const* params =
+		(Df1ProtectedTypedLogicalReadWrite const*)(p - offsetof(Df1ProtectedTypedLogicalReadWrite.m_fileNumber));
+
 	static string_t prefixes[] = {
 		"S",  // Status
 		"B",  // Bit
@@ -958,88 +942,11 @@ string_t formatDf1LogicalAddress(Df1ProtectedTypedLogicalReadWrite const* params
 	return params.m_subElementNumber ? $"%1.%2"(address, params.m_subElementNumber) : address;
 }
 
-string_t getDf1FrameDigest(
-	void const* p,
-	size_t size,
-	jnc.ModuleItemDecl* decl
-) {
-	Df1DigestSink* sink = new Df1DigestSink;
-	return formatDf1FrameDigest(sink, decl.findAttributeValue("kind"), p, size);
-}
-
-string_t formatDf1FrameDigest(
-	Df1DigestSink* sink,
-	Df1FrameKind kind,
+string_t formatDf1DataDigest(
 	void const* p,
 	size_t size
 ) {
-	switch (kind) {
-	case Df1FrameKind.Eot:
-		return "Poll response";
-
-	case Df1FrameKind.Ack:
-		return "Acknowledgement";
-
-	case Df1FrameKind.Nak:
-		return "Negative acknowledgement";
-
-	case Df1FrameKind.Enq:
-		return "Poll request";
-	}
-
-	jnc.DynamicLayout layout(sink, p, size);
-	bool isComplete = try layoutDf1Frame(layout, size, kind);
-
-	std.StringBuilder digest;
-	if (sink.m_station)
-		digest.append($"Station: %1 "(*sink.m_station));
-
-	if (kind == Df1FrameKind.EnqStn)
-		digest.append("Poll request");
-	else if (sink.m_hdr) {
-		Df1AppMsgHdr const* hdr = sink.m_hdr;
-		digest.append($"TID: %1 %2 \u2192 %3 %4 %5"(
-			hdr.m_transactionId,
-			hdr.m_source,
-			hdr.m_destination,
-			sink.m_fnc ?
-				typeof(Df1CmdFnc).getValueName(hdr.m_command << 8 | *sink.m_fnc, "0x%04X") :
-				typeof(Df1CmdPrefix).getValueName(hdr.m_command, "0x%02X"),
-			getDf1StatusDigest(hdr)
-		));
-	}
-
-	if (!isComplete)
-		digest.append(" [\e[31mINCOMPLETE\e[m]");
-	else if (!isValidDf1Checksum(kind, p, size))
-		digest.append(kind == Df1FrameKind.SohCrc || kind == Df1FrameKind.StxCrc ?
-			" [\e[31mCRC ERROR\e[m]" :
-			" [\e[31mBCC ERROR\e[m]"
-		);
-
-	return digest.detachString();
-}
-
-string_t getDf1StatusDigest(Df1AppMsgHdr const* hdr) {
-	return
-		hdr.m_localStatus ? $"(LOCAL ERROR: \e[31m%1\e[m)"(typeof(Df1LocalStatus).getValueName(hdr.m_localStatus, "%d")) :
-		hdr.m_remoteStatus ? $"(REMOTE ERROR: \e[31m%1\e[m)"(typeof(Df1RemoteStatus).getValueName(hdr.m_remoteStatus, "%d")) :
-		hdr.m_direction == Df1CmdDirection.Command ? "(command)" :
-		"(reply)";
-}
-
-bool isValidDf1Checksum(
-	Df1FrameKind kind,
-	void const* p,
-	size_t size
-) {
-	if (kind == Df1FrameKind.SohCrc || kind == Df1FrameKind.StxCrc) {
-		Df1Crc const* crc = (Df1Crc const*)(p + size - sizeof(Df1Crc));
-		return crc.m_crc == crc.calcCrc();
-	} else {
-		Df1Bcc const* bcc = (Df1Bcc const*)(p + size - sizeof(Df1Bcc));
-		return bcc.m_bcc == bcc.calcBcc();
-	}
+	return $"%1 bytes"(size);
 }
 
 //..............................................................................

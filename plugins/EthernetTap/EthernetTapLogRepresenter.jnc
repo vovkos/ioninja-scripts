@@ -225,21 +225,21 @@ void layoutPacket(
 	dylayout (layout) {
 		[
 			@MetaLayerAttr,
-			displayName = "META",
-			digestFunc = getBoundString~(,,, digest)
+			name = "META",
+			digestFormatFunc = getBoundString~(,,, digest)
 		]
 		dyfield meta {
-			[ displayName = "Frame number" ]
+			[ name = "Frame number" ]
 			dyfield uint32_t index;
 
-			[ displayName = "Size (full)" ]
+			[ name = "Size (full)" ]
 			dyfield uint16_t frameSize;
 
-			[ displayName = "Reserved" ]
+			[ name = "Reserved" ]
 			dyfield uint8_t reserved;
 
 			[
-				displayName = "Channel number",
+				name = "Channel number",
 				formatFunc = getBoundString~(,,, $"$(channel + 1)")
 			]
 			dyfield uint8_t flags;
@@ -250,8 +250,8 @@ void layoutPacket(
 
 	dylayout (layout) {
 		[
-			displayName = "CRC",
-			displayNameAttr = "\e[1m",
+			name = "CRC",
+			nameStyle = "\e[1m",
 			backColor = ProtoColor.MetaLayer,
 			formatFunc = getBoundString~(,,, crcString)
 		]

@@ -5,6 +5,7 @@
 
 import "log_Representation.jnc"
 import "log_DynamicLayoutRepresenter.jnc"
+import "log_DynamicLayoutDigestRepresenter.jnc"
 import "log_Writer.jnc"
 import "BacNetMsTp.jnc"
 
@@ -28,8 +29,9 @@ bool representBacNetMsTpLog(
 	case BacNetMsTpLogRecordCode.TxPacket:
 	case BacNetMsTpLogRecordCode.RxPacket:
 		representation.m_lineAttr.m_iconIdx = log.StdLogIcon.TxPacket + recordCode - BacNetMsTpLogRecordCode.TxPacket;
-		representation.m_lineAttr.m_backColor = ui.StdColor.PastelGray;
-		representBacNetMsTpDigest(representation, p, size);
+
+		log.DynamicLayoutDigestRepresenter representer(representation);
+		representer.represent(layoutBacNetMsTpSync, p, size);
 		break;
 
 	case BacNetMsTpLogRecordCode.TxPacketDetails:
@@ -91,42 +93,11 @@ void representBacNetMsTpPacket(
 	log.DynamicLayoutRepresenterFlags flags = 0
 ) {
 	log.DynamicLayoutRepresenter representer(representation, foldFlags, flags);
-	representer.represent(
-		[](jnc.DynamicLayout* layout) {
-			layoutBacNetMsTp(layout).blockingWait(); // rethrows errors
-		},
-		p,
-		size
-	);
+	representer.represent(layoutBacNetMsTpSync, p, size);
 }
 
-// a header line followed by a preview of the NPDU (if any)
-
-void representBacNetMsTpDigest(
-	log.Representation* representation,
-	void const* p,
-	size_t size
-) {
-	representation.addHyperText($"\e[1mBACnet MS/TP\e[m %1"(getBacNetMsTpDigest(p, size)));
-
-	BacNetMsTpHdr const* hdr = (BacNetMsTpHdr const*)p;
-	void const* npdu = hdr + 1;
-
-	switch (hdr.m_frameType) {
-	case BacNetMsTcpFrameType.ExtendedDataExpectingReply:
-	case BacNetMsTcpFrameType.ExtendedDataNotExpectingReply:
-		if (hdr.m_length > 3) {
-			BacNetCobsCodec codec;
-			std.Buffer buffer;
-			codec.decode(buffer, npdu, hdr.m_length - 3);
-			log.representPayloadPreview(representation, buffer.m_p, buffer.m_size);
-		}
-		break;
-
-	default:
-		if (hdr.m_length)
-			log.representPayloadPreview(representation, npdu, hdr.m_length);
-	}
+void layoutBacNetMsTpSync(jnc.DynamicLayout* layout) {
+	layoutBacNetMsTp(layout).blockingWait(); // rethrows errors
 }
 
 //..............................................................................

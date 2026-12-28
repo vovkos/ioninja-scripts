@@ -3,7 +3,7 @@
 // TutoProto structs & constants
 //
 
-import "std_String.jnc"
+import "log_RepresenterUtils.jnc"
 
 pragma(Alignment, 1);
 
@@ -22,31 +22,33 @@ bitflag enum TutoProtoFlags: uint8_t {
 
 struct TutoProtoHdr {
 	[
-		displayName = "STX",
+		name = "STX",
 		formatSpec = "0x%02x"
 	]
 	uint8_t m_stx;
 
 	[
-		displayName = "Command",
-		displayType = typeof(TutoProtoCommand)
+		name = "Command",
+		type = typeof(TutoProtoCommand),
+		digest = log.Digest.TitleValue,
+		digestFormatFunc = formatTutoProtoCommandDigest
 	]
 	uint8_t m_command : 4;
 
 	[
-		displayName = "Flags",
-		displayType = typeof(TutoProtoFlags)
+		name = "Flags",
+		type = typeof(TutoProtoFlags)
 	]
 	uint8_t m_flags   : 4;
 
 	[
-		displayName = "ID",
+		name = "ID",
 		formatSpec = "0x%04x"
 	]
 	bigendian uint16_t m_id;
 
 	[
-		displayName = "Size"
+		name = "Size"
 	]
 	bigendian uint16_t m_size;
 }
@@ -54,41 +56,43 @@ struct TutoProtoHdr {
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 struct TutoProtoVersion {
-	[ displayName = "Major" ]
+	[
+		name = "Major",
+		digest,
+		digestName = "Version",
+		digestFormatFunc = formatTutoProtoVersionDigest
+	]
 	uint8_t m_major;
 
-	[ displayName = "Minor" ]
+	[ name = "Minor" ]
 	uint8_t m_minor;
 
-	[ displayName = "Patch" ]
+	[ name = "Patch" ]
 	uint8_t m_patch;
 }
 
 struct TutoProtoRange {
 	[
-		displayName = "Offset",
-		formatSpec = "0x%04x"
+		name = "Offset",
+		formatSpec = "0x%04x",
+		digest
 	]
-
 	bigendian uint32_t m_offset;
 
-	[ displayName = "Length" ]
+	[
+		name = "Length",
+		digest
+	]
 	bigendian uint32_t m_length;
 }
 
 struct TutoProtoError {
 	[
-		displayName = "Errno",
-		formatFunc = formatErrno
+		name = "Errno",
+		formatFunc = formatErrno,
+		digest
 	]
 	bigendian int32_t m_errno;
-}
-
-string_t formatErrno(void const* p) {
-	std.Error error;
-	error.m_guid = std.g_errnoGuid;
-	error.m_code = *(bigendian int const*)p;
-	return error.m_description;
 }
 
 //..............................................................................
@@ -97,7 +101,7 @@ string_t formatErrno(void const* p) {
 
 [
 	packetTemplate,
-	displayName = "TutoProto",
+	name = "TutoProto",
 	fixedSize
 ]
 void layoutTutoProtoPacket(jnc.DynamicLayout* layout) {
@@ -109,10 +113,9 @@ void layoutTutoProtoPacket(jnc.DynamicLayout* layout) {
 
 	dylayout (layout) {
 		[
-			displayName = "TutoProto",
-			displayNameAttr = "\e[1m",
+			name = "TutoProto",
+			nameStyle = "\e[1m",
 			backColor = ui.StdColor.PastelGray,
-			digestFunc = getTutoProtoDigest,
 			foldFlag = 1,
 			root
 		]
@@ -136,62 +139,39 @@ void layoutTutoProtoPacket(jnc.DynamicLayout* layout) {
 
 			if (layout.m_size < hdr.m_size) // the rest of the packet
 				[
-					displayName = "Payload",
+					name = "Payload",
 					backColor = ui.StdColor.PastelYellow,
-					digestFunc = getTutoProtoPayloadDigest,
+					digestFormatFunc = formatTutoProtoPayloadDigest,
 					foldFlag = 2,
-					binary
+					binary,
+					digest
 				]
 				dyfield char payload[hdr.m_size - layout.m_size];
 		}
 	}
 }
 
-string_t getTutoProtoDigest(
-	void const* p,
-	size_t size
-) {
-	std.StringBuilder digest;
-	bool result = try appendTutoProtoDigest(digest, p, size);
-	if (!result)
-		digest.append("[ \e[31mINVALID\e[m ]");
-
-	return digest.detachString();
+string_t formatTutoProtoCommandDigest(void const* p) {
+	TutoProtoHdr const* hdr = (TutoProtoHdr const*)(p - offsetof(TutoProtoHdr.m_command));
+	return $"%1 %2"(
+		typeof(TutoProtoCommand).getValueName(hdr.m_command, "%d"),
+		(hdr.m_flags & TutoProtoFlags.Reply) ? "reply" : "command"
+	);
 }
 
-void appendTutoProtoDigest(
-	std.StringBuilder* digest,
-	void const* p,
-	size_t size
-) {
-	jnc.DynamicLayout layout(null, p, size);
-	dylayout (layout) {
-		dyfield TutoProtoHdr hdr;
-		digest.append($"%1 %2 "(
-			typeof(TutoProtoCommand).getValueName(hdr.m_command, "%d"),
-			(hdr.m_flags & TutoProtoFlags.Reply) ? "reply" : "command"
-		));
-
-		if (hdr.m_flags & TutoProtoFlags.Error) {
-			dyfield TutoProtoError error;
-			digest.append(formatErrno(&error.m_errno));
-		} else if (!(hdr.m_flags & TutoProtoFlags.Reply)) {
-			if (hdr.m_command == TutoProtoCommand.Read || hdr.m_command == TutoProtoCommand.Write) {
-				dyfield TutoProtoRange range;
-				if (hdr.m_command == TutoProtoCommand.Write && size - layout.m_size < range.m_length)
-					throw "TutoProto payload is incomplete";
-
-				digest.append($"@%04X (%d bytes)"(range.m_offset, range.m_length));
-			}
-		} else if (hdr.m_command == TutoProtoCommand.GetVersion) {
-			dyfield TutoProtoVersion version;
-			digest.append($"%1.%2.%3"(version.m_major, version.m_minor, version.m_patch));
-		} else if (hdr.m_command == TutoProtoCommand.Read)
-			digest.append($"%1 bytes"(size - sizeof(TutoProtoHdr)));
-	}
+string_t formatTutoProtoVersionDigest(void const* p) {
+	TutoProtoVersion const* version = (TutoProtoVersion const*)p;
+	return $"%1.%2.%3"(version.m_major, version.m_minor, version.m_patch);
 }
 
-string_t getTutoProtoPayloadDigest(
+string_t formatErrno(void const* p) {
+	std.Error error;
+	error.m_guid = std.g_errnoGuid;
+	error.m_code = *(bigendian int const*)p;
+	return error.m_description;
+}
+
+string_t formatTutoProtoPayloadDigest(
 	void const* p,
 	size_t size
 ) {

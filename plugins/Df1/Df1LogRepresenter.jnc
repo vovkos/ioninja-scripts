@@ -5,6 +5,7 @@
 
 import "log_Representation.jnc"
 import "log_DynamicLayoutRepresenter.jnc"
+import "log_DynamicLayoutDigestRepresenter.jnc"
 import "log_Writer.jnc"
 import "io_Df1.jnc"
 import "Df1LogRecordCode.jnc"
@@ -130,18 +131,15 @@ void representDf1Frame(
 	uint_t foldFlags,
 	log.DynamicLayoutRepresenterFlags flags = 0
 ) {
-	representation.m_lineAttr.m_iconIdx = log.StdLogIcon.Packet;
-
-	if (kind <= io.Df1FrameKind._LastControl) { // no data to lay out
-		representDf1FrameDigest(representation, kind, p, size);
+	if (kind <= io.Df1FrameKind._LastControl) {
+		representDf1Control(representation, kind);
 		return;
 	}
 
+	representation.m_lineAttr.m_iconIdx = log.StdLogIcon.Packet;
 	log.DynamicLayoutRepresenter representer(representation, foldFlags, flags);
 	representer.represent(io.layoutDf1Frame~(, size, kind), p, size);
 }
-
-// a header line followed by lines of command parameters and data (if any)
 
 void representDf1FrameDigest(
 	log.Representation* representation,
@@ -149,18 +147,32 @@ void representDf1FrameDigest(
 	void const* p,
 	size_t size
 ) {
+	if (kind <= io.Df1FrameKind._LastControl) {
+		representDf1Control(representation, kind);
+		return;
+	}
+
+	representation.m_lineAttr.m_iconIdx = log.StdLogIcon.Packet;
+	log.DynamicLayoutDigestRepresenter representer(representation);
+	representer.represent(io.layoutDf1Frame~(, size, kind), p, size);
+}
+
+// control sequences have no data to lay out
+
+void representDf1Control(
+	log.Representation* representation,
+	io.Df1FrameKind kind
+) {
+	static string_t const stringTable[] = {
+		"Poll response",
+		"Acknowledgement",
+		"Negative acknowledgement",
+		"Poll request",
+	}
+
 	representation.m_lineAttr.m_iconIdx = log.StdLogIcon.Packet;
 	representation.m_lineAttr.m_backColor = ui.StdColor.PastelGray;
-
-	io.Df1DigestSink* sink = new io.Df1DigestSink;
-	string_t digest = io.formatDf1FrameDigest(sink, kind, p, size);
-	representation.addHyperText($"\e[1m%1\e[m %2"(io.getDf1FrameName(kind), digest));
-
-	if (sink.m_params)
-		representation.addHyperText(sink.m_params);
-
-	if (sink.m_dataSize)
-		log.representPayloadPreview(representation, sink.m_data, sink.m_dataSize);
+	representation.addHyperText($"\e[1m%1\e[m %2"(io.getDf1FrameName(kind), stringTable[kind]));
 }
 
 //..............................................................................

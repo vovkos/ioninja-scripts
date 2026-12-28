@@ -161,76 +161,76 @@ enum DnsResponseCode {
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 [
-	displayName = "DNS",
-	digestFunc = formatDnsDigest
+	name = "DNS",
+	digestFormatFunc = formatDnsDigest
 ]
 struct DnsHdr {
 	[
-		displayName = "Identifier",
+		name = "Identifier",
 		formatSpec = "0x%04X"
 	]
 	bigendian uint16_t m_id;
 
 	[
-		displayName = "Reply flag",
-		displayType = typeof(bool)
+		name = "Reply flag",
+		type = typeof(bool)
 	]
 	bigendian uint16_t m_isReply: 1;
 
 	[
-		displayName = "Opcode",
-		displayType = typeof(DnsOpcode)
+		name = "Opcode",
+		type = typeof(DnsOpcode)
 	]
 	bigendian uint16_t m_opcode: 4;
 
 	[
-		displayName = "Flags",
-		displayType = typeof(DnsFlags)
+		name = "Flags",
+		type = typeof(DnsFlags)
 	]
 	bigendian uint16_t m_flags: 7;
 
 	[
-		displayName = "Response code",
-		displayType = typeof(DnsResponseCode)
+		name = "Response code",
+		type = typeof(DnsResponseCode)
 	]
 	bigendian uint16_t m_responseCode: 4;
 
-	[ displayName = "Number of question RRs" ]
+	[ name = "Number of question RRs" ]
 	bigendian uint16_t m_questionRrCount;
 
-	[ displayName = "Number of answer RRs" ]
+	[ name = "Number of answer RRs" ]
 	bigendian uint16_t m_answerRrCount;
 
-	[ displayName = "Number of authority RRs" ]
+	[ name = "Number of authority RRs" ]
 	bigendian uint16_t m_authorityRrCount;
 
-	[ displayName = "Number of additional RRs" ]
+	[ name = "Number of additional RRs" ]
 	bigendian uint16_t m_additionalRrCount;
 }
 
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 struct DnsQuestionRrSuffix {
-	[ displayName = "Type" ]
+	[ name = "Type" ]
 	bigendian DnsType m_type;
 
-	[ displayName = "Class" ]
+	[ name = "Class" ]
 	bigendian DnsClass m_class;
 }
 
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 struct DnsAnswerRrSuffix {
-	[ displayName = "Type" ]
+	[ name = "Type" ]
 	bigendian DnsType m_type;
 
-	[ displayName = "Class" ]
+	[ name = "Class" ]
 	bigendian DnsClass m_class;
 
-	[ displayName = "Time to live" ]
+	[ name = "Time to live" ]
 	bigendian uint32_t m_ttl;
 
-	[ displayName = "Data length" ]
+	[ name = "Data length" ]
 	bigendian uint16_t m_dataLength;
 }
 
@@ -239,13 +239,13 @@ struct DnsAnswerRrSuffix {
 // followed by the target name
 
 struct DnsSrvRdataHdr {
-	[ displayName = "Priority" ]
+	[ name = "Priority" ]
 	bigendian uint16_t m_priority;
 
-	[ displayName = "Weight" ]
+	[ name = "Weight" ]
 	bigendian uint16_t m_weight;
 
-	[ displayName = "Port" ]
+	[ name = "Port" ]
 	bigendian uint16_t m_port;
 }
 
@@ -388,18 +388,18 @@ void const* errorcode formatDnsNameImpl(
 // mDNS splits the class field: the high bit requests a unicast response (QU)
 
 struct MdnsQuestionRrSuffix {
-	[ displayName = "Type" ]
+	[ name = "Type" ]
 	bigendian DnsType m_type;
 
 	[
-		displayName = "Unicast response",
-		displayType = typeof(bool)
+		name = "Unicast response",
+		type = typeof(bool)
 	]
 	bigendian uint16_t m_isUnicastResponse: 1;
 
 	[
-		displayName = "Class",
-		displayType = typeof(DnsClass)
+		name = "Class",
+		type = typeof(DnsClass)
 	]
 	bigendian uint16_t m_class: 15;
 }
@@ -410,25 +410,25 @@ struct MdnsQuestionRrSuffix {
 // name & type
 
 struct MdnsAnswerRrSuffix {
-	[ displayName = "Type" ]
+	[ name = "Type" ]
 	bigendian DnsType m_type;
 
 	[
-		displayName = "Cache flush",
-		displayType = typeof(bool)
+		name = "Cache flush",
+		type = typeof(bool)
 	]
 	bigendian uint16_t m_isCacheFlush: 1;
 
 	[
-		displayName = "Class",
-		displayType = typeof(DnsClass)
+		name = "Class",
+		type = typeof(DnsClass)
 	]
 	bigendian uint16_t m_class: 15;
 
-	[ displayName = "Time to live" ]
+	[ name = "Time to live" ]
 	bigendian uint32_t m_ttl;
 
-	[ displayName = "Data length" ]
+	[ name = "Data length" ]
 	bigendian uint16_t m_dataLength;
 }
 
@@ -646,7 +646,7 @@ void layoutDnsRecordTable(
 
 	dylayout (layout) {
 		[
-			displayName = tableNames[section],
+			name = tableNames[section],
 			backColor = ui.StdColor.PastelYellow
 		]
 		dyfield table {
@@ -663,7 +663,7 @@ void layoutDnsRecordTable(
 string_t layoutDnsName(
 	jnc.DynamicLayout* layout,
 	DnsFlavor flavor,
-	string_t displayName,
+	string_t name,
 	void const* base,
 	void const* end
 ) {
@@ -675,7 +675,7 @@ string_t layoutDnsName(
 
 	dylayout (layout) {
 		[
-			displayName = displayName,
+			name = name,
 			formatFunc = formatDnsNameField~(,,, base, flavor)
 		]
 		dyfield char nameField[nameEnd - p];
@@ -726,7 +726,7 @@ void layoutDnsRecord(
 	record.m_section = section;
 
 	dylayout (layout) {
-		[ displayName = $"#%1"(index + 1) ]
+		[ name = $"#%1"(index + 1) ]
 		dyfield rr {
 			record.m_name = layoutDnsName(layout, flavor, "Name", base, end);
 
@@ -816,7 +816,7 @@ void layoutDnsRecordData(
 					throw "invalid DNS TXT record";
 
 				[
-					displayName = "Text",
+					name = "Text",
 					formatFunc = formatDnsTxtString
 				]
 				dyfield char textField[length + 1];
@@ -830,7 +830,7 @@ void layoutDnsRecordData(
 				break;
 
 			[
-				displayName = "Address",
+				name = "Address",
 				stringify
 			]
 			dyfield Address_ip4 address;
@@ -844,7 +844,7 @@ void layoutDnsRecordData(
 				break;
 
 			[
-				displayName = "Address",
+				name = "Address",
 				stringify
 			]
 			dyfield Address_ip6 address;
@@ -856,7 +856,7 @@ void layoutDnsRecordData(
 
 		if (layout.m_end < end) {
 			[
-				displayName = "Data",
+				name = "Data",
 				binary
 			]
 			dyfield char data[end - layout.m_end];

@@ -133,9 +133,7 @@ void layoutModbusAduSync(
 	io.layoutModbusAdu(layout, protocol, role).blockingWait(); // rethrows errors
 }
 
-// experimental: a digest generated from the layout attributes (vs representModbusAduDigest)
-
-void representModbusAduAutoDigest(
+void representModbusAduDigest(
 	log.Representation* representation,
 	size_t i,
 	void const* p,
@@ -147,44 +145,6 @@ void representModbusAduAutoDigest(
 
 	log.DynamicLayoutDigestRepresenter representer(representation);
 	representer.represent(layoutModbusAduSync~(, protocol, role), p, size);
-}
-
-// a header line followed by lines of addresses and values, or by a payload preview (if any)
-
-void representModbusAduDigest(
-	log.Representation* representation,
-	size_t i,
-	void const* p,
-	size_t size
-) {
-	static string_t displayNames[] = {
-		"MODBUS-RTU",
-		"MODBUS-ASCII",
-		"MODBUS-TCP",
-	}
-
-	io.ModbusProtocol protocol = (io.ModbusProtocol)((i >> 1) & 3);
-	io.ModbusRole role = (io.ModbusRole)(i & 1);
-	representation.m_lineAttr.m_iconIdx = role ? log.StdLogIcon.RxPacket : log.StdLogIcon.TxPacket;
-	representation.m_lineAttr.m_backColor = ui.StdColor.PastelGray;
-
-	std.StringBuilder digest;
-	io.ModbusDigestDetails details;
-	io.appendModbusAduDigest(digest, p, size, protocol, role, details);
-	representation.addHyperText($"\e[1m%1\e[m %2"(displayNames[protocol], digest.detachString()));
-
-	if (details.m_lines.m_length)
-		representation.addHyperText(details.m_lines.detachString());
-
-	if (details.m_payloadSize)
-		log.representPayloadPreview(representation, details.m_payload, details.m_payloadSize);
-
-	return;
-
-catch:
-	representation.m_lineAttr.m_backColor = ui.StdColor.PastelYellow;
-	representation.m_lineAttr.m_iconIdx = log.StdLogIcon.Warning;
-	representation.addHyperText($"Modbus parse error: %1"(std.getLastError().m_description));
 }
 
 //..............................................................................

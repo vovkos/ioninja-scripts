@@ -5,6 +5,7 @@
 
 import "log_Representation.jnc"
 import "log_DynamicLayoutRepresenter.jnc"
+import "log_DynamicLayoutDigestRepresenter.jnc"
 import "log_Writer.jnc"
 
 //..............................................................................
@@ -18,7 +19,9 @@ bool representOsdpLog(
 ) {
 	switch (recordCode) {
 	case OsdpLogRecordCode.Packet:
-		representOsdpPacketDigest(representation, p, size);
+		setOsdpPacketIcon(representation, p);
+		log.DynamicLayoutDigestRepresenter representer(representation);
+		representer.represent(layoutOsdpPacket, p, size);
 		break;
 
 	case OsdpLogRecordCode.PacketDetails:
@@ -86,24 +89,6 @@ void representOsdpPacket(
 	setOsdpPacketIcon(representation, p);
 	log.DynamicLayoutRepresenter representer(representation, foldFlags, flags);
 	representer.represent(layoutOsdpPacket, p, size);
-}
-
-// a header line followed by a preview of the data (if any)
-
-void representOsdpPacketDigest(
-	log.Representation* representation,
-	void const* p,
-	size_t size
-) {
-	setOsdpPacketIcon(representation, p);
-	representation.m_lineAttr.m_backColor = ui.StdColor.PastelGray;
-	representation.addHyperText($"\e[1mOSDP\e[m %1"(getOsdpDigest(p, size)));
-
-	OsdpHdr const* hdr = (OsdpHdr const*)p;
-	void const* data = getOsdpCmdReply(hdr) + 1;
-	void const* end = p + size - getOsdpTrailerSize(hdr);
-	if (data < end)
-		log.representPayloadPreview(representation, data, end - data);
 }
 
 //..............................................................................

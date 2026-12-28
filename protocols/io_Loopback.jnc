@@ -18,10 +18,10 @@ enum LoopbackProtocolFamily: uint32_t {
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 [
-	displayName = "LOOPBACK",
+	name = "LOOPBACK",
 ]
 struct LoopbackHdr {
-	[ displayName = "Protocol family" ]
+	[ name = "Protocol family" ]
 	LoopbackProtocolFamily m_protocolFamily;
 }
 

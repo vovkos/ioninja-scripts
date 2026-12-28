@@ -45,24 +45,24 @@ enum Lsap: uint8_t {
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 [
-	displayName = "LLC",
-	digestFunc = formatLlcDigest
+	name = "LLC",
+	digestFormatFunc = formatLlcDigest
 ]
 struct LlcHdr {
 	[
-		displayName = "Destination",
+		name = "Destination",
 		formatSpec = "0x%02X"
 	]
 	Lsap m_dsap;
 
 	[
-		displayName = "Source",
+		name = "Source",
 		formatSpec = "0x%02X"
 	]
 	Lsap m_ssap;
 
 	[
-		displayName = "Control",
+		name = "Control",
 		formatSpec = "0x%02X"
 	]
 	uint8_t m_control;
@@ -71,24 +71,24 @@ struct LlcHdr {
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 [
-	displayName = "LLC",
-	digestFunc = formatLlcDigest
+	name = "LLC",
+	digestFormatFunc = formatLlcDigest
 ]
 struct LlcHdr16 {
 	[
-		displayName = "Destination",
+		name = "Destination",
 		formatSpec = "0x%02X"
 	]
 	Lsap m_dsap;
 
 	[
-		displayName = "Source",
+		name = "Source",
 		formatSpec = "0x%02X"
 	]
 	Lsap m_ssap;
 
 	[
-		displayName = "Control",
+		name = "Control",
 		formatSpec = "0x%04X"
 	]
 	bigendian uint16_t m_control;

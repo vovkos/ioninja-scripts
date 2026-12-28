@@ -3,7 +3,7 @@
 // $(pluginName) protocol definitions
 //
 
-import "std_String.jnc"
+import "log_RepresenterUtils.jnc"
 
 pragma(Alignment, 1)
 
@@ -37,15 +37,19 @@ bitflag enum $(protocol)ConnectFlags: uint8_t {
 
 struct $(protocol)Hdr {
 	[
-		displayName = "STX",
+		name = "STX",
 		formatSpec = "0x%02X"
 	]
 	char m_stx;
-	[ displayName = "Command code" ]
+	[
+		name = "Command code",
+		digest = log.Digest.TitleValue
+	]
 	$(protocol)Code m_code;
 	[
-		displayName = "Command ID",
-		formatSpec = "#%d"
+		name = "Command ID",
+		formatSpec = "#%d",
+		digest = log.Digest.TitleValue
 	]
 	uint8_t m_id;
 }
@@ -53,7 +57,7 @@ struct $(protocol)Hdr {
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 struct $(protocol)Connect {
-	[ displayName = "Connect flags" ]
+	[ name = "Connect flags" ]
 	$(protocol)ConnectFlags m_flags;
 	// if not Broadcast, followed by $(protocol)String name
 }
@@ -61,7 +65,7 @@ struct $(protocol)Connect {
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 struct $(protocol)NameHdr {
-	[ displayName = "Name length" ]
+	[ name = "Name length" ]
 	uint8_t m_length;
 	// followed by char [m_length]
 };
@@ -70,11 +74,15 @@ struct $(protocol)NameHdr {
 
 struct $(protocol)ReadWrite {
 	[
-		displayName = "Data address",
-		formatSpec = "0x%04X"
+		name = "Data address",
+		formatSpec = "0x%04X",
+		digest
 	]
 	bigendian uint16_t m_address;
-	[ displayName = "Data size" ]
+	[
+		name = "Data size",
+		digest
+	]
 	bigendian uint16_t m_dataSize;
 	// for Write, followed by char data[m_dataSize]
 }
@@ -82,11 +90,17 @@ struct $(protocol)ReadWrite {
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 struct $(protocol)Reply {
-	[ displayName = "Original command code" ]
+	[
+		name = "Original command code",
+		digest
+	]
 	$(protocol)Code m_commandCode;
-	[ displayName = "Status" ]
+	[
+		name = "Status",
+		digest
+	]
 	$(protocol)Status m_status;
-	[ displayName = "Data size" ]
+	[ name = "Data size" ]
 	bigendian uint16_t m_dataSize;
 	// followed by char data[m_dataSize]
 }
@@ -95,25 +109,25 @@ struct $(protocol)Reply {
 
 [
 	packetTemplate,
-	displayName = "$(protocol)",
+	name = "$(protocol)",
 	fixedSize
 ]
 async void layout$(protocol)(jnc.DynamicLayout* layout) {
 	[
-		displayName = "Payload",
+		name = "Payload",
 		backColor = ui.StdColor.PastelYellow,
-		digestFunc = get$(protocol)PayloadDigest,
+		digestFormatFunc = format$(protocol)PayloadDigest,
 		foldFlag = 2,
-		binary
+		binary,
+		digest
 	]
 	static PayloadAttr;
 
 	dylayout (layout) {
 		[
-			displayName = "$(protocol)",
-			displayNameAttr = "\e[1m",
+			name = "$(protocol)",
+			nameStyle = "\e[1m",
 			backColor = ui.StdColor.PastelGray,
-			digestFunc = get$(protocol)Digest,
 			foldFlag = 1,
 			root
 		]
@@ -137,8 +151,9 @@ async void layout$(protocol)(jnc.DynamicLayout* layout) {
 						[ ungroup ]
 						dyfield $(protocol)NameHdr nameHdr;
 						[
-							displayName = "Target name",
-							backColor = ui.StdColor.PastelYellow
+							name = "Target name",
+							backColor = ui.StdColor.PastelYellow,
+							digest
 						]
 						dyfield char name[nameHdr.m_length];
 					}
@@ -176,52 +191,11 @@ async void layout$(protocol)(jnc.DynamicLayout* layout) {
 	}
 }
 
-string_t get$(protocol)PayloadDigest(
+string_t format$(protocol)PayloadDigest(
 	void const* p,
 	size_t size
 ) {
 	return $"%1 bytes"(size);
-}
-
-string_t get$(protocol)Digest(
-	void const* p,
-	size_t size
-) {
-	std.StringBuilder digest;
-	jnc.DynamicLayout layout(null, p, size);
-	dylayout (layout) {
-		dyfield $(protocol)Hdr hdr;
-		digest := $"%1 #%2"(typeof($(protocol)Code).getValueName(hdr.m_code), hdr.m_id);
-
-		switch (hdr.m_code) {
-		case $(protocol)Code.Connect:
-			digest += " \u2192 ";
-			dyfield $(protocol)Connect connect;
-			if (connect.m_flags & $(protocol)ConnectFlags.Broadcast)
-				digest += '*';
-			else {
-				dyfield $(protocol)NameHdr nameHdr;
-				digest += string_t(layout.m_end, nameHdr.m_length);
-			}
-			break;
-
-		case $(protocol)Code.Read:
-		case $(protocol)Code.Write:
-			dyfield $(protocol)ReadWrite rw;
-			digest += $" at 0x%04X (%d bytes)"(rw.m_address, rw.m_dataSize);
-			break;
-
-		case $(protocol)Code.Reply:
-			dyfield $(protocol)Reply reply;
-			digest += $" to %1: %2"(
-				typeof($(protocol)Code).getValueName(reply.m_commandCode),
-				typeof($(protocol)Status).getValueString(reply.m_status)
-			);
-			break;
-		}
-	}
-
-	return digest.detachString();
 }
 
 //..............................................................................

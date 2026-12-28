@@ -46,26 +46,26 @@ enum Icmp6Type: uint8_t {
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 [
-	displayName = "ICMPv6",
-	digestFunc = formatIcmp6Digest
+	name = "ICMPv6",
+	digestFormatFunc = formatIcmp6Digest
 ]
 struct Icmp6Hdr {
-	[ displayName = "Type" ]
+	[ name = "Type" ]
 	IcmpType m_type;
 
-	[ displayName = "Code" ]
+	[ name = "Code" ]
 	uint8_t m_code;
 
 	[
-		displayName = "Checksum",
+		name = "Checksum",
 		formatSpec = "0x%04X"
 	]
 	bigendian uint16_t m_checksum;
 
-	[ displayName = "Identifier" ]
+	[ name = "Identifier" ]
 	bigendian uint16_t m_id;
 
-	[ displayName = "Sequence number" ]
+	[ name = "Sequence number" ]
 	bigendian uint16_t m_seqNumber;
 }
 

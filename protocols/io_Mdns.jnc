@@ -38,10 +38,10 @@ SocketAddress getMdnsGroupAddress(AddressFamily family) {
 void layoutMdnsMessage(jnc.DynamicLayout* layout) {
 	dylayout (layout) {
 		[
-			displayName = "mDNS",
-			displayNameAttr = "\e[1m",
+			name = "mDNS",
+			nameStyle = "\e[1m",
 			backColor = ui.StdColor.PastelOrange,
-			digestFunc = getMdnsDigest,
+			digestFormatFunc = formatMdnsDigest,
 			foldFlag = 1,
 			root // root groups are for log only (ungrouped in packet templates)
 		]
@@ -53,15 +53,15 @@ void layoutMdnsMessage(jnc.DynamicLayout* layout) {
 
 [
 	packetTemplate,
-	displayName = "mDNS"
+	name = "mDNS"
 ]
 void layoutMdnsPacket(jnc.DynamicLayout* layout) {
 	layoutMdnsMessage(layout);
 }
 
-// digestFunc of the root group
+// digestFormatFunc of the root group
 
-string_t getMdnsDigest(
+string_t formatMdnsDigest(
 	void const* p,
 	size_t size,
 	jnc.ModuleItemDecl* decl

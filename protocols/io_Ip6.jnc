@@ -80,39 +80,39 @@ enum IpOptionType: uint8_t {
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 [
-	displayName = "IPv6",
-	digestFunc = formatIp6Digest
+	name = "IPv6",
+	digestFormatFunc = formatIp6Digest
 ]
 struct Ip6Hdr {
-	[ displayName = "Version" ]
+	[ name = "Version" ]
 	bigendian uint32_t m_version      : 4;
 
-	[ displayName = "Traffic class" ]
+	[ name = "Traffic class" ]
 	bigendian uint32_t m_trafficClass : 8;
 
 	[
-		displayName = "Flow label",
+		name = "Flow label",
 		formatSpec = "0x%05X"
 	]
 	bigendian uint32_t m_flowLabel    : 20;
 
-	[ displayName = "Payload length" ]
+	[ name = "Payload length" ]
 	bigendian uint16_t m_payloadLength;
 
-	[ displayName = "Next header" ]
+	[ name = "Next header" ]
 	IpProtocol m_nextHeader;
 
-	[ displayName = "Hop limit" ]
+	[ name = "Hop limit" ]
 	uint8_t m_hopLimit;
 
 	[
-		displayName = "Source",
+		name = "Source",
 		stringify
 	]
 	io.Address_ip6 m_srcAddress;
 
 	[
-		displayName = "Destination",
+		name = "Destination",
 		stringify
 	]
 	io.Address_ip6 m_dstAddress;

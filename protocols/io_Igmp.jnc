@@ -21,27 +21,27 @@ enum IgmpType: uint8_t {
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 [
-	displayName = "IGMP",
-	digestFunc = formatIgmpDigest
+	name = "IGMP",
+	digestFormatFunc = formatIgmpDigest
 ]
 struct IgmpHdr {
 	[
-		displayName = "Type",
+		name = "Type",
 		formatSpec = "0x%02X"
 	]
 	IgmpType m_type;
 
-	[ displayName = "Max resp time" ]
+	[ name = "Max resp time" ]
 	uint8_t m_maxRespTime;
 
 	[
-		displayName = "Checksum",
+		name = "Checksum",
 		formatSpec = "0x%04X"
 	]
 	bigendian uint16_t m_checksum;
 
 	[
-		displayName = "Group address",
+		name = "Group address",
 		stringify
 	]
 	io.Address_ip4 m_groupAddress;

@@ -12,7 +12,7 @@ typedef void PacketLayoutFunc(
 	size_t size
 );
 
-// formatFunc & digestFunc for values formatted in advance (bind the last argument)
+// formatFunc & digestFormatFunc for values formatted in advance (bind the last argument)
 
 string_t getBoundString(
 	void const* p,

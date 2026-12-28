@@ -34,57 +34,57 @@ bitflag enum IpFlags: uint16_t {
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 [
-	displayName = "IP",
-	digestFunc = formatIpDigest
+	name = "IP",
+	digestFormatFunc = formatIpDigest
 ]
 struct IpHdr {
-	[ displayName = "Header length" ]
+	[ name = "Header length" ]
 	uint8_t m_headerLength : 4;
 
-	[ displayName = "Version" ]
+	[ name = "Version" ]
 	uint8_t m_version      : 4;
 
-	[ displayName = "Type of service" ]
+	[ name = "Type of service" ]
 	uint8_t m_typeOfService;
 
-	[ displayName = "Total length" ]
+	[ name = "Total length" ]
 	bigendian uint16_t m_totalLength;
 
 	[
-		displayName = "Identification",
+		name = "Identification",
 		formatSpec = "0x%04X"
 	]
 	bigendian uint16_t m_identification;
 
 	[
-		displayName = "Flags",
-		displayType = typeof(IpFlags)
+		name = "Flags",
+		type = typeof(IpFlags)
 	]
 	bigendian uint16_t m_flags          : 3;
 
-	[ displayName = "Fragment offset" ]
+	[ name = "Fragment offset" ]
 	bigendian uint16_t m_fragmentOffset : 13;
 
-	[ displayName = "Time to live" ]
+	[ name = "Time to live" ]
 	uint8_t m_timeToLive;
 
-	[ displayName = "Protocol" ]
+	[ name = "Protocol" ]
 	IpProtocol m_protocol;
 
 	[
-		displayName = "Header checksum",
+		name = "Header checksum",
 		formatSpec = "0x%04X"
 	]
 	bigendian uint16_t m_headerChecksum;
 
 	[
-		displayName = "Source",
+		name = "Source",
 		stringify
 	]
 	io.Address_ip4 m_srcAddress;
 
 	[
-		displayName = "Destination",
+		name = "Destination",
 		stringify
 	]
 	io.Address_ip4 m_dstAddress;
