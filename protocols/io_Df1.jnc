@@ -874,7 +874,7 @@ string_t formatDf1PollStationDigest(void const* p) {
 
 string_t formatDf1AppMsgHdrDigest(void const* p) {
 	Df1AppMsgHdr const* hdr = (Df1AppMsgHdr const*)p;
-	return $"TID: %1 %2 \u2192 %3"(hdr.m_transactionId, hdr.m_source, hdr.m_destination);
+	return $"TID %1 %2 \u2192 %3"(hdr.m_transactionId, hdr.m_source, hdr.m_destination);
 }
 
 // commands with a function code are represented by the function

@@ -297,23 +297,34 @@ void DynamicLayoutDigestRepresenter.addItem(
 	if (!value.m_length)
 		return;
 
-	Digest flags = decl.findAttributeValue("digest");
-	bool isTitle = (flags & Digest.Title) != 0;
+	std.StringBuilder* builder;
+	char itemDelimiter;
+	string_t nameValueDelimiter;
 
-	string_t text = value;
+	Digest flags = decl.findAttributeValue("digest");
+	if (flags & Digest.Title) {
+		builder = &m_title;
+		itemDelimiter = ' ';
+		nameValueDelimiter = " ";
+	} else {
+		builder = &m_lines;
+		itemDelimiter = '\n';
+		nameValueDelimiter = ":\t";
+	}
+
+	if (builder.m_length)
+		builder.append(itemDelimiter);
+
 	if (!(flags & Digest.ValueOnly)) {
 		string_t name = decl.findAttributeValue("digestName");
 		if (!name)
 			name = getDisplayName(decl);
 
-		text = isTitle ? $"%1: %2"(name, value) : $"%1:\t%2"(name, value);
+		builder.append(name);
+		builder.append(nameValueDelimiter);
 	}
 
-	std.StringBuilder* builder = isTitle ? &m_title : &m_lines;
-	if (builder.m_length)
-		builder.append(isTitle ? ' ' : '\n');
-
-	builder.append(text);
+	builder.append(value);
 }
 
 void DynamicLayoutDigestRepresenter.addFields(
@@ -359,10 +370,7 @@ void DynamicLayoutDigestRepresenter.addField(
 	void const* p
 ) {
 	if (decl.findAttribute("digest"))
-		addItem(decl, decl.findAttributeValue("digestFormatFunc") ?
-			getDigest(decl, p, type.m_size) :
-			getFieldDigest(decl, type, ptrTypeFlags, bitOffset, bitCount, p)
-		);
+		addItem(decl, getFieldDigest(decl, type, ptrTypeFlags, bitOffset, bitCount, p));
 	else if (type.m_typeKindFlags & jnc.TypeKindFlags.Derivable)
 		addFields(dynamic (jnc.DerivableType*)type, p);
 }
@@ -387,10 +395,7 @@ void DynamicLayoutDigestRepresenter.addArray(
 		m_payload = p;
 		m_payloadSize = size;
 	} else
-		addItem(decl, decl.findAttributeValue("digestFormatFunc") ?
-			getDigest(decl, p, size) :
-			getArrayDigest(decl, elementType, ptrTypeFlags, bitOffset, bitCount, elementCount, p, size)
-		);
+		addItem(decl, getArrayDigest(decl, elementType, ptrTypeFlags, bitOffset, bitCount, elementCount, p, size));
 }
 
 string_t DynamicLayoutDigestRepresenter.getFieldDigest(
@@ -401,8 +406,10 @@ string_t DynamicLayoutDigestRepresenter.getFieldDigest(
 	uint_t bitCount,
 	void const* p
 ) {
-	jnc.Type* displayType = decl.findAttributeValue("type");
-	jnc.EnumType* enumType = dynamic (jnc.EnumType*)(displayType ? displayType : type);
+	if (decl.findAttributeValue("digestFormatFunc"))
+		return getDigest(decl, p, type.m_size);
+
+	jnc.EnumType* enumType = dynamic (jnc.EnumType*)getDisplayType(decl, "type", type);
 	if (!enumType ||
 		(enumType.m_flags & jnc.EnumTypeFlags.BitFlag) ||
 		decl.findAttribute("formatFunc")
@@ -426,6 +433,9 @@ string_t DynamicLayoutDigestRepresenter.getArrayDigest(
 	void const* p,
 	size_t size
 ) {
+	if (decl.findAttributeValue("digestFormatFunc"))
+		return getDigest(decl, p, size);
+
 	ToStringFuncEx* formatFunc = decl.findAttributeValue("formatFunc");
 	if (formatFunc)
 		return formatFunc(p, size, decl);
@@ -447,14 +457,13 @@ string_t DynamicLayoutDigestRepresenter.getArrayDigest(
 			p += elementSize;
 		}
 	} else {
-		bool isBigEndian = (ptrTypeFlags & jnc.PtrTypeFlags.BigEndian) != 0;
+		BitFieldToStringFunc* getValueStringFunc = getBitElementValueStringFunc(decl, elementType, ptrTypeFlags);
 		for (size_t i = 0; i < count; i++) {
 			if (i)
 				digest.append(' ');
 
-			jnc.BitArrayPos pos = jnc.getBitArrayPos(elementSize * 8, bitOffset, bitCount, i, isBigEndian);
-			ToStringFunc* getValueStringFunc = getElementValueStringFunc(decl, elementType, ptrTypeFlags, pos.m_bitOffset, bitCount);
-			digest.append(getValueStringFunc(p + pos.m_unitIdx * elementSize));
+			jnc.BitArrayPos pos = jnc.getBitArrayPos(elementSize, bitOffset, bitCount, ptrTypeFlags, i);
+			digest.append(getValueStringFunc(p + pos.m_unitIdx * elementSize, pos.m_bitOffset, bitCount));
 		}
 	}
 

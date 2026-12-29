@@ -792,7 +792,7 @@ async void layoutModbusPdu(
 					[ ungroup ]
 					dyfield ModbusReadParams params;
 				else { // reply
-					static string_t bitDisplayNames[] = {
+					static string_t bitNames[] = {
 						null,
 						"Coils",
 						"Inputs"
@@ -800,7 +800,7 @@ async void layoutModbusPdu(
 
 					[ ungroup ]
 					dyfield ModbusReadReplyParams params;
-					await layoutModbusBits(layout, bitDisplayNames[func], 0, -1, params.m_size);
+					await layoutModbusBits(layout, bitNames[func], 0, -1, params.m_size);
 				}
 				break;
 

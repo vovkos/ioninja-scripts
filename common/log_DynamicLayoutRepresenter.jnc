@@ -704,17 +704,26 @@ void DynamicLayoutRepresenter.representArray(
 		if (!bitCount) {
 			ToStringFunc* getValueStringFunc = getElementValueStringFunc(decl, elementType, ptrTypeFlags);
 			for (size_t i = 0; i < elementCount; i++) {
-				representValue(getIndexStringFunc(i), getValueStringFunc(p), offset, elementSize);
+				representValue(
+					getIndexStringFunc(i),
+					getValueStringFunc(p),
+					offset,
+					elementSize
+				);
 				offset += elementSize;
 				p += elementSize;
 			}
 		} else {
-			bool isBigEndian = (ptrTypeFlags & jnc.PtrTypeFlags.BigEndian) != 0;
+			BitFieldToStringFunc* getValueStringFunc = getBitElementValueStringFunc(decl, elementType, ptrTypeFlags);
 			for (size_t i = 0; i < elementCount; i++) {
-				jnc.BitArrayPos pos = jnc.getBitArrayPos(elementSize * 8, bitOffset, bitCount, i, isBigEndian);
-				ToStringFunc* getValueStringFunc = getElementValueStringFunc(decl, elementType, ptrTypeFlags, pos.m_bitOffset, bitCount);
+				jnc.BitArrayPos pos = jnc.getBitArrayPos(elementSize, bitOffset, bitCount, ptrTypeFlags, i);
 				size_t unitOffset = pos.m_unitIdx * elementSize;
-				representValue(getIndexStringFunc(i), getValueStringFunc(p + unitOffset), offset + unitOffset, elementSize);
+				representValue(
+					getIndexStringFunc(i),
+					getValueStringFunc(p + unitOffset, pos.m_bitOffset, bitCount),
+					offset + unitOffset,
+					elementSize
+				);
 			}
 		}
 	}
