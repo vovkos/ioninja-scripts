@@ -116,7 +116,7 @@ async void layout$(protocol)(jnc.DynamicLayout* layout) {
 	[
 		name = "Payload",
 		backColor = ui.StdColor.PastelYellow,
-		digestFormatFunc = format$(protocol)PayloadDigest,
+		digestFormatFunc = log.formatSizeDigest,
 		foldFlag = 2,
 		binary,
 		digest
@@ -189,13 +189,6 @@ async void layout$(protocol)(jnc.DynamicLayout* layout) {
 			}
 		}
 	}
-}
-
-string_t format$(protocol)PayloadDigest(
-	void const* p,
-	size_t size
-) {
-	return $"%1 bytes"(size);
 }
 
 //..............................................................................

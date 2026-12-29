@@ -176,7 +176,7 @@ void layoutOsdpPacket(jnc.DynamicLayout* layout) {
 
 	[
 		backColor = ui.StdColor.PastelYellow,
-		digestFormatFunc = formatOsdpDataDigest,
+		digestFormatFunc = log.formatSizeDigest,
 		foldFlag = 2,
 		binary
 	]
@@ -238,13 +238,6 @@ size_t getOsdpTrailerSize(OsdpHdr const* hdr) {
 string_t formatOsdpAddressDigest(void const* p) {
 	OsdpHdr const* hdr = (OsdpHdr const*)(p - offsetof(OsdpHdr.m_address));
 	return $"%1 \e[34m%2\e[m"(hdr.m_direction ? "\u2190" : "\u2192", hdr.m_address);
-}
-
-string_t formatOsdpDataDigest(
-	void const* p,
-	size_t size
-) {
-	return $"%1 bytes"(size);
 }
 
 //..............................................................................

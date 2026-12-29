@@ -846,7 +846,7 @@ void layoutDf1AppMsg(
 			[
 				name = "Data",
 				backColor = ui.StdColor.PastelYellow,
-				digestFormatFunc = formatDf1DataDigest,
+				digestFormatFunc = log.formatSizeDigest,
 				foldFlag = 2,
 				binary,
 				digest
@@ -940,13 +940,6 @@ string_t formatDf1LogicalAddressDigest(void const* p) {
 	string_t prefix = i < countof(prefixes) ? prefixes[i] : $"[0x%02X]"(params.m_fileType);
 	string_t address = $"%1%2:%3"(prefix, params.m_fileNumber, params.m_elementNumber);
 	return params.m_subElementNumber ? $"%1.%2"(address, params.m_subElementNumber) : address;
-}
-
-string_t formatDf1DataDigest(
-	void const* p,
-	size_t size
-) {
-	return $"%1 bytes"(size);
 }
 
 //..............................................................................

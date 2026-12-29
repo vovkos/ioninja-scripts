@@ -141,7 +141,7 @@ void layoutTutoProtoPacket(jnc.DynamicLayout* layout) {
 				[
 					name = "Payload",
 					backColor = ui.StdColor.PastelYellow,
-					digestFormatFunc = formatTutoProtoPayloadDigest,
+					digestFormatFunc = log.formatSizeDigest,
 					foldFlag = 2,
 					binary,
 					digest
@@ -169,13 +169,6 @@ string_t formatErrno(void const* p) {
 	error.m_guid = std.g_errnoGuid;
 	error.m_code = *(bigendian int const*)p;
 	return error.m_description;
-}
-
-string_t formatTutoProtoPayloadDigest(
-	void const* p,
-	size_t size
-) {
-	return $"%1 bytes"(size);
 }
 
 //..............................................................................

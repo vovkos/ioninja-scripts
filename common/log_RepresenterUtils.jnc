@@ -68,6 +68,15 @@ string_t getDigest(
 	return formatFunc ? formatFunc(p, size, decl) : null;
 }
 
+// a digestFormatFunc for payloads
+
+string_t formatSizeDigest(
+	void const* p,
+	size_t size
+) {
+	return $"%1 bytes"(size);
+}
+
 jnc.DataPtrType* getStoragePtrType(
 	jnc.Type safe* type,
 	jnc.PtrTypeFlags ptrTypeFlags,

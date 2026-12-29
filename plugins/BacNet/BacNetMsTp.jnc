@@ -214,13 +214,6 @@ string_t formatBacNetMsTpCobsCrcDigest(void const* p) {
 	return formatBacNetMsTpCrcDigest(((BacNetMsTpCobsCrc const*)p).isValidCrc());
 }
 
-string_t formatBacNetNpduDigest(
-	void const* p,
-	size_t size
-) {
-	return $"%1 bytes"(size);
-}
-
 //..............................................................................
 
 class BacNetCobsCodec: ias.FieldCodec {
@@ -281,7 +274,7 @@ async void layoutBacNetMsTp(jnc.DynamicLayout* layout) {
 	[
 		name = "NPDU",
 		backColor = ui.StdColor.PastelYellow,
-		digestFormatFunc = formatBacNetNpduDigest,
+		digestFormatFunc = log.formatSizeDigest,
 		foldFlag = 2,
 		binary,
 		digest

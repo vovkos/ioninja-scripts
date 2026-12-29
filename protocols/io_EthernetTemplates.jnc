@@ -17,6 +17,7 @@ import "io_Tcp.jnc"
 import "io_Udp.jnc"
 import "io_Dns.jnc"
 import "io_Dhcp.jnc"
+import "log_RepresenterUtils.jnc"
 import "ui_Color.jnc"
 
 //..............................................................................
@@ -86,7 +87,7 @@ static void AppLayerAttr;
 	nameStyle = "\e[1m",
 	backColor = ProtoColor.Payload,
 	foldFlag = ProtoFoldFlag.Payload,
-	digestFormatFunc = formatSizeDigest
+	digestFormatFunc = log.formatSizeDigest
 ]
 static void PayloadAttr;
 
@@ -94,7 +95,7 @@ static void PayloadAttr;
 	nameStyle = "\e[1m",
 	backColor = ProtoColor.LinkLayer,
 	foldFlag = ProtoFoldFlag.LinkLayer, // shared with link-layer headers: all 7 fold flags are taken
-	digestFormatFunc = formatSizeDigest
+	digestFormatFunc = log.formatSizeDigest
 ]
 static void LinkLayerTrailerAttr;
 
@@ -102,19 +103,9 @@ static void LinkLayerTrailerAttr;
 	nameStyle = "\e[1m",
 	backColor = ProtoColor.Options,
 	foldFlag = ProtoFoldFlag.Options,
-	digestFormatFunc = formatSizeDigest
+	digestFormatFunc = log.formatSizeDigest
 ]
 static void OptionsAttr;
-
-// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
-
-string_t formatSizeDigest(
-	void const* p,
-	size_t size,
-	jnc.ModuleItemDecl* decl
-) {
-	return $"%1 bytes"(size);
-}
 
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
