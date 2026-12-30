@@ -404,12 +404,12 @@ jnc.DynamicLayoutSinkResult errorcode DynamicLayoutRepresenter.onGroupOpened(
 	if (!m_groupStack.m_count && decl.findAttribute("root"))
 		group.m_flags |= GroupFlags.Root;
 
-	group.m_codecType = decl.findAttributeValue("codec");
+	group.m_codecType = decl.getAttributeValue("codec");
 	if (group.m_codecType || decl.findAttribute("binary"))
 		group.m_flags |= GroupFlags.Binary;
 
 	if (!(group.m_flags & GroupFlags.Root) || !(m_flags & DynamicLayoutRepresenterFlags.NoRootFold))
-		group.m_foldFlag = decl.findAttributeValue("foldFlag");
+		group.m_foldFlag = decl.getAttributeValue("foldFlag");
 
 	group.m_colorRangeIdx = setGroupBackColor(decl, offset);
 
@@ -444,7 +444,7 @@ jnc.DynamicLayoutSinkResult errorcode DynamicLayoutRepresenter.onGroupOpened(
 	m_groupStack.append(group);
 
 	if ((group.m_flags & (GroupFlags.Root | GroupFlags.Binary | GroupFlags.Expanded)) == GroupFlags.Root &&
-		!decl.findAttributeValue("digestFormatFunc")
+		!decl.getAttributeValue("digestFormatFunc")
 	) {
 		m_foldedRootFlag = group.m_foldFlag;
 		return jnc.DynamicLayoutSinkResult.Stop;
@@ -624,7 +624,7 @@ void DynamicLayoutRepresenter.representEncoded(
 	std.Buffer buffer;
 	codec.decode(buffer, p, size);
 
-	DynamicLayoutFunc* layoutFunc = decl.findAttributeValue("decodedLayout");
+	DynamicLayoutFunc* layoutFunc = decl.getAttributeValue("decodedLayout");
 	if (!layoutFunc) {
 		m_representation.addBin(0, buffer.m_p, buffer.m_size);
 		return;
@@ -649,16 +649,16 @@ void DynamicLayoutRepresenter.representArray(
 ) {
 	size_t elementSize = elementType.m_size;
 
-	jnc.ClassType* codecType = decl.findAttributeValue("codec");
+	jnc.ClassType* codecType = decl.getAttributeValue("codec");
 	if (codecType || decl.findAttribute("binary")) {
-		uint_t foldFlag = decl.findAttributeValue("foldFlag");
+		uint_t foldFlag = decl.getAttributeValue("foldFlag");
 		representBinary(decl, codecType, foldFlag, offset, p, size);
 		return;
 	}
 
 	bool isUngrouped = decl.findAttribute("ungroup") != null;
 	if (!isUngrouped) {
-		ToStringFuncEx* formatFunc = decl.findAttributeValue("formatFunc");
+		ToStringFuncEx* formatFunc = decl.getAttributeValue("formatFunc");
 		string_t value =
 			formatFunc ? formatFunc(p, size, decl) :
 			elementType.m_typeKind == jnc.TypeKind.Char && !bitCount ? string_t(p, elementCount) :
@@ -669,7 +669,7 @@ void DynamicLayoutRepresenter.representArray(
 			return;
 		}
 
-		if (!representGroupHeader(decl, decl.findAttributeValue("foldFlag"), getItemBinLink(offset, size), p, size))
+		if (!representGroupHeader(decl, decl.getAttributeValue("foldFlag"), getItemBinLink(offset, size), p, size))
 			return;
 
 		m_indent += "    ";
@@ -697,7 +697,7 @@ void DynamicLayoutRepresenter.representArray(
 
 		m_foldFlags = prevFoldFlags;
 	} else {
-		IndexToStringFunc* getIndexStringFunc = decl.findAttributeValue("indexFormatFunc");
+		IndexToStringFunc* getIndexStringFunc = decl.getAttributeValue("indexFormatFunc");
 		if (!getIndexStringFunc)
 			getIndexStringFunc = stdIndexToString;
 
@@ -785,9 +785,9 @@ void DynamicLayoutRepresenter.representField(
 	size_t offset,
 	void const* p
 ) {
-	jnc.ClassType* codecType = decl.findAttributeValue("codec");
+	jnc.ClassType* codecType = decl.getAttributeValue("codec");
 	if (codecType || decl.findAttribute("binary")) {
-		uint_t foldFlag = decl.findAttributeValue("foldFlag");
+		uint_t foldFlag = decl.getAttributeValue("foldFlag");
 		representBinary(decl, codecType, foldFlag, offset, p, type.m_size);
 	} else if ((type.m_typeKindFlags & jnc.TypeKindFlags.Derivable) &&
 		!decl.findAttribute("stringify")
@@ -795,7 +795,7 @@ void DynamicLayoutRepresenter.representField(
 		jnc.DerivableType* derivableType = dynamic (jnc.DerivableType*)type;
 		if (decl.findAttribute("ungroup"))
 			representFields(derivableType, offset, p);
-		else if (representGroupHeader(decl, decl.findAttributeValue("foldFlag"), getItemBinLink(offset, type.m_size), p, type.m_size)) {
+		else if (representGroupHeader(decl, decl.getAttributeValue("foldFlag"), getItemBinLink(offset, type.m_size), p, type.m_size)) {
 			m_indent += "    ";
 			representFields(derivableType, offset, p);
 			m_indent.chop(4);

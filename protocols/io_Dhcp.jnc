@@ -431,15 +431,15 @@ string_t getDhcpOptionValueString(
 	if (!optionConst)
 		return null;
 
-	log.ToStringFuncEx* formatFunc = optionConst.findAttributeValue("formatFunc");
+	log.ToStringFuncEx* formatFunc = optionConst.getAttributeValue("formatFunc");
 	if (formatFunc)
 		return formatFunc(p, size, optionConst);
 
-	jnc.Type* displayType = optionConst.findAttributeValue("type");
+	jnc.Type* displayType = optionConst.getAttributeValue("type");
 	if (displayType)
 		return displayType.getValueString(p);
 
-	jnc.DataPtrType* displayPtrType = optionConst.findAttributeValue("ptrType");
+	jnc.DataPtrType* displayPtrType = optionConst.getAttributeValue("ptrType");
 	if (displayPtrType)
 		return displayPtrType.getTargetValueString(p);
 

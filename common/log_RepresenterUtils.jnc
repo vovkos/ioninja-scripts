@@ -64,11 +64,11 @@ string_t getDeferredBinLink(
 }
 
 string_t getDisplayName(jnc.ModuleItemDecl safe* decl) {
-	string_t name = decl.findAttributeValue("name");
+	string_t name = decl.getAttributeValue("name");
 	if (!name)
 		name = decl.m_name;
 
-	string_t attr = decl.findAttributeValue("nameStyle");
+	string_t attr = decl.getAttributeValue("nameStyle");
 	return attr ? $"%1%2\e[m"(attr, name) : name;
 }
 
@@ -77,7 +77,7 @@ string_t getDigest(
 	void const* p,
 	size_t size
 ) {
-	ToStringFuncEx* formatFunc = decl.findAttributeValue("digestFormatFunc");
+	ToStringFuncEx* formatFunc = decl.getAttributeValue("digestFormatFunc");
 	return formatFunc ? formatFunc(p, size, decl) : null;
 }
 
@@ -108,7 +108,7 @@ jnc.Type* getDisplayType(
 	string_t attributeName,
 	jnc.Type safe* type
 ) {
-	jnc.Type* displayType = decl.findAttributeValue(attributeName);
+	jnc.Type* displayType = decl.getAttributeValue(attributeName);
 	return displayType ? displayType : type;
 }
 
@@ -120,11 +120,11 @@ string_t getBitFieldValueString(
 	uint_t bitCount,
 	void const* p
 ) {
-	BitFieldToStringFuncEx* formatFunc = decl.findAttributeValue("formatFunc");
+	BitFieldToStringFuncEx* formatFunc = decl.getAttributeValue("formatFunc");
 	if (formatFunc)
 		return formatFunc(p, bitOffset, bitCount, decl);
 
-	string_t formatSpec = decl.findAttributeValue("formatSpec");
+	string_t formatSpec = decl.getAttributeValue("formatSpec");
 	jnc.Type* displayType = getDisplayType(decl, "type", type);
 	jnc.DataPtrType* ptrType = type.getDataPtrType(bitOffset, bitCount,,, ptrTypeFlags);
 	return displayType.getValueString(ptrType.load(p), formatSpec);
@@ -141,11 +141,11 @@ string_t getValueString(
 	if (ptrTypeFlags & jnc.PtrTypeFlags.BitField)
 		return getBitFieldValueString(decl, type, ptrTypeFlags, bitOffset, bitCount, p);
 
-	ToStringFuncEx* formatFunc = decl.findAttributeValue("formatFunc");
+	ToStringFuncEx* formatFunc = decl.getAttributeValue("formatFunc");
 	if (formatFunc)
 		return formatFunc(p, type.m_size, decl);
 
-	string_t formatSpec = decl.findAttributeValue("formatSpec");
+	string_t formatSpec = decl.getAttributeValue("formatSpec");
 	jnc.Type* displayType = getDisplayType(decl, "type", type);
 	if (!(ptrTypeFlags & jnc.PtrTypeFlags.BigEndian))
 		return displayType.getValueString(p, formatSpec);
@@ -161,11 +161,11 @@ ToStringFunc* getElementValueStringFunc(
 	jnc.Type safe* type,
 	jnc.PtrTypeFlags ptrTypeFlags = 0
 ) {
-	ToStringFuncEx* formatFunc = decl.findAttributeValue("elementFormatFunc");
+	ToStringFuncEx* formatFunc = decl.getAttributeValue("elementFormatFunc");
 	if (formatFunc)
 		return formatFunc~(, type.m_size, decl);
 
-	string_t formatSpec = decl.findAttributeValue("elementFormatSpec");
+	string_t formatSpec = decl.getAttributeValue("elementFormatSpec");
 	jnc.Type* displayType = getDisplayType(decl, "elementType", type);
 	if (!(ptrTypeFlags & jnc.PtrTypeFlags.BigEndian)) {
 		// choose the correct overload
@@ -191,11 +191,11 @@ BitFieldToStringFunc* getBitElementValueStringFunc(
 	jnc.Type safe* type,
 	jnc.PtrTypeFlags ptrTypeFlags
 ) {
-	BitFieldToStringFuncEx* formatFunc = decl.findAttributeValue("elementFormatFunc");
+	BitFieldToStringFuncEx* formatFunc = decl.getAttributeValue("elementFormatFunc");
 	if (formatFunc)
 		return formatFunc~(,,, decl);
 
-	string_t formatSpec = decl.findAttributeValue("elementFormatSpec");
+	string_t formatSpec = decl.getAttributeValue("elementFormatSpec");
 	jnc.Type* displayType = getDisplayType(decl, "elementType", type);
 	return [=] string_t (void const* p, uint_t bitOffset, uint_t bitCount) {
 		jnc.DataPtrType* ptrType = type.getDataPtrType(bitOffset, bitCount,,, ptrTypeFlags);
@@ -247,10 +247,10 @@ string_t getBitArrayFieldValueString(
 	void const* p,
 	size_t size
 ) {
-	ToStringFuncEx* formatFunc = field.findAttributeValue("formatFunc");
+	ToStringFuncEx* formatFunc = field.getAttributeValue("formatFunc");
 	return formatFunc ?
 		formatFunc(p, size, field) :
-		field.getValueString(p, field.findAttributeValue("formatSpec"));
+		field.getValueString(p, field.getAttributeValue("formatSpec"));
 }
 
 // . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .

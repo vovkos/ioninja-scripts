@@ -894,7 +894,7 @@ string_t formatDf1Fnc(
 	size_t size,
 	jnc.ModuleItemDecl* decl
 ) {
-	uint_t command = decl.findAttributeValue("command");
+	uint_t command = decl.getAttributeValue("command");
 	uint8_t fnc = *(uint8_t const*)p;
 	return $"0x%02X - %2"(fnc, typeof(Df1CmdFnc).getValueName(command << 8 | fnc, "0x%04X"));
 }

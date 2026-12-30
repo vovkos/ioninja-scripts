@@ -301,7 +301,7 @@ void DynamicLayoutDigestRepresenter.addItem(
 	char itemDelimiter;
 	string_t nameValueDelimiter;
 
-	Digest flags = decl.findAttributeValue("digest");
+	Digest flags = decl.getAttributeValue("digest");
 	if (flags & Digest.Title) {
 		builder = &m_title;
 		itemDelimiter = ' ';
@@ -316,7 +316,7 @@ void DynamicLayoutDigestRepresenter.addItem(
 		builder.append(itemDelimiter);
 
 	if (!(flags & Digest.ValueOnly)) {
-		string_t name = decl.findAttributeValue("digestName");
+		string_t name = decl.getAttributeValue("digestName");
 		if (!name)
 			name = getDisplayName(decl);
 
@@ -353,7 +353,7 @@ void DynamicLayoutDigestRepresenter.addFields(
 			);
 		else if (field.findAttribute("digest")) {
 			size_t size = getFieldSize(field);
-			addItem(field, field.findAttributeValue("digestFormatFunc") ?
+			addItem(field, field.getAttributeValue("digestFormatFunc") ?
 				getDigest(field, p, size) :
 				getBitArrayFieldValueString(field, p, size)
 			);
@@ -385,7 +385,7 @@ void DynamicLayoutDigestRepresenter.addArray(
 	void const* p,
 	size_t size
 ) {
-	jnc.ClassType* codecType = decl.findAttributeValue("codec");
+	jnc.ClassType* codecType = decl.getAttributeValue("codec");
 	if (codecType) {
 		ias.FieldCodec safe* codec = dynamic (ias.FieldCodec*)codecType.createObject();
 		codec.decode(m_decodedPayload, p, size);
@@ -406,7 +406,7 @@ string_t DynamicLayoutDigestRepresenter.getFieldDigest(
 	uint_t bitCount,
 	void const* p
 ) {
-	if (decl.findAttributeValue("digestFormatFunc"))
+	if (decl.getAttributeValue("digestFormatFunc"))
 		return getDigest(decl, p, type.m_size);
 
 	jnc.EnumType* enumType = dynamic (jnc.EnumType*)getDisplayType(decl, "type", type);
@@ -416,7 +416,7 @@ string_t DynamicLayoutDigestRepresenter.getFieldDigest(
 	)
 		return getValueString(decl, type, ptrTypeFlags, bitOffset, bitCount, p);
 
-	string_t formatSpec = decl.findAttributeValue("formatSpec");
+	string_t formatSpec = decl.getAttributeValue("formatSpec");
 	return enumType.getValueName(
 		getStoragePtrType(type, ptrTypeFlags, bitOffset, bitCount).load(p),
 		formatSpec ? formatSpec : "%d"
@@ -433,10 +433,10 @@ string_t DynamicLayoutDigestRepresenter.getArrayDigest(
 	void const* p,
 	size_t size
 ) {
-	if (decl.findAttributeValue("digestFormatFunc"))
+	if (decl.getAttributeValue("digestFormatFunc"))
 		return getDigest(decl, p, size);
 
-	ToStringFuncEx* formatFunc = decl.findAttributeValue("formatFunc");
+	ToStringFuncEx* formatFunc = decl.getAttributeValue("formatFunc");
 	if (formatFunc)
 		return formatFunc(p, size, decl);
 
