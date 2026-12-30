@@ -8,6 +8,7 @@ import "log_Representation.jnc"
 import "log_Writer.jnc"
 import "log_RepresentStruct.jnc"
 import "log_DynamicLayoutRepresenter.jnc"
+import "log_DynamicLayoutDigestRepresenter.jnc"
 import "std_Array.jnc"
 import "Protocols.jnc"
 
@@ -24,13 +25,13 @@ bool representNetSnifferLog(
 	case NetSnifferLogRecordCode.EthernetPacket:
 		representation.m_lineAttr.m_iconIdx = log.StdLogIcon.Packet;
 		representation.m_lineAttr.m_backColor = ui.StdColor.PastelGray;
-		representEthernetDigest(representation, p, size);
+		representPacketLayoutDigest(representation, io.layoutEthernet, p, size);
 		break;
 
 	case NetSnifferLogRecordCode.InjectedEthernetPacket:
 		representation.m_lineAttr.m_iconIdx = log.StdLogIcon.TxPacket;
 		representation.m_lineAttr.m_backColor = ui.StdColor.PastelGray;
-		representEthernetDigest(representation, p, size, log.StdLogIcon.Tx);
+		representPacketLayoutDigest(representation, io.layoutEthernet, p, size, log.StdLogIcon.Tx);
 		break;
 
 	case NetSnifferLogRecordCode.Packet:
@@ -103,32 +104,12 @@ void representPacketDigest(
 	io.PcapLinkType linkType = *(io.PcapLinkType const*)p;
 	p += sizeof(io.PcapLinkType);
 	size -= sizeof(io.PcapLinkType);
-	representPacketDigest(representation, linkType, p, size);
-}
 
-void representPacketDigest(
-	log.Representation* representation,
-	io.PcapLinkType linkType,
-	void const* p,
-	size_t size,
-	int payloadPreviewIconIdx = -1
-) {
-	switch (linkType) {
-	case io.PcapLinkType.Loopback:
-		representLoopbackDigest(representation, p, size, payloadPreviewIconIdx);
-		break;
-
-	case io.PcapLinkType.Ethernet:
-		representEthernetDigest(representation, p, size, payloadPreviewIconIdx);
-		break;
-
-	case io.PcapLinkType.Raw:
-		representRawDigest(representation, p, size, payloadPreviewIconIdx);
-		break;
-
-	default:
+	PacketLayoutFunc thin* layoutFunc = getPacketLayoutFunc(linkType);
+	if (layoutFunc)
+		representPacketLayoutDigest(representation, layoutFunc, p, size, payloadPreviewIconIdx);
+	else
 		representUnsupportedLinkType(representation, linkType);
-	}
 }
 
 void representPacketDetails(
@@ -141,22 +122,8 @@ void representPacketDetails(
 	p += sizeof(io.PcapLinkType);
 	size -= sizeof(io.PcapLinkType);
 
-	PacketLayoutFunc thin* layoutFunc;
-
-	switch (linkType) {
-	case io.PcapLinkType.Loopback:
-		layoutFunc = layoutLoopback;
-		break;
-
-	case io.PcapLinkType.Ethernet:
-		layoutFunc = layoutEthernet;
-		break;
-
-	case io.PcapLinkType.Raw:
-		layoutFunc = layoutRawIp;
-		break;
-
-	default:
+	PacketLayoutFunc thin* layoutFunc = getPacketLayoutFunc(linkType);
+	if (!layoutFunc) {
 		representUnsupportedLinkType(representation, linkType);
 		representation.addBreak();
 		representation.m_lineAttr.m_backColor = ui.ColorFlags.Undefined;
@@ -167,6 +134,22 @@ void representPacketDetails(
 	representPacketLayout(representation, layoutFunc, p, size, foldFlags);
 }
 
+PacketLayoutFunc thin* getPacketLayoutFunc(io.PcapLinkType linkType) {
+	switch (linkType) {
+	case io.PcapLinkType.Loopback:
+		return io.layoutLoopback;
+
+	case io.PcapLinkType.Ethernet:
+		return io.layoutEthernet;
+
+	case io.PcapLinkType.Raw:
+		return io.layoutRawIp;
+
+	default:
+		return null;
+	}
+}
+
 void representUnsupportedLinkType(
 	log.Representation* representation,
 	io.PcapLinkType linkType
@@ -174,6 +157,17 @@ void representUnsupportedLinkType(
 	representation.m_lineAttr.m_backColor = log.StdLogColor.Warning;
 	representation.m_lineAttr.m_iconIdx = log.StdLogIcon.Warning;
 	representation.addHyperText($"Unsupported link type: \e[34m%1"(typeof(io.PcapLinkType).getValueString(&linkType)));
+}
+
+void representPacketLayoutDigest(
+	log.Representation* representation,
+	PacketLayoutFunc* layoutFunc,
+	void const* p,
+	size_t size,
+	int payloadPreviewIconIdx = -1
+) {
+	log.DynamicLayoutDigestRepresenter representer(representation);
+	representer.represent(layoutFunc~(, size), p, size,, payloadPreviewIconIdx);
 }
 
 void representPacketLayout(

@@ -12,6 +12,50 @@ typedef string_t ToStringFuncEx(
 	jnc.ModuleItemDecl* decl
 );
 
+// the ports are -1 if not known
+
+typedef string_t EndpointsToStringFunc(
+	void const* p,
+	uint_t srcPort,
+	uint_t dstPort
+);
+
+// the full size of a PDU, according to its header; 0 if the header is incomplete
+
+typedef size_t PduSizeFunc(
+	void const* p,
+	size_t size
+);
+
+// the layer with addresses (e.g., IP) below a protocol layer
+
+struct LayerEndpoints {
+	void const* m_p; // null if there is no such layer
+	size_t m_pduSize; // could be more than what is captured
+	EndpointsToStringFunc thin* m_formatFunc;
+
+	string_t format(
+		uint_t srcPort = -1,
+		uint_t dstPort = -1
+	) const {
+		return m_formatFunc(m_p, srcPort, dstPort);
+	}
+
+	// the size of the PDU past the header of the upper layer
+
+	size_t getDataSize(void const* data) const {
+		size_t offset = data - m_p;
+		return m_pduSize > offset ? m_pduSize - offset : 0;
+	}
+}
+
+typedef string_t LayerToStringFunc(
+	void const* p,
+	size_t size,
+	jnc.ModuleItemDecl* decl,
+	LayerEndpoints const* endpoints
+);
+
 typedef string_t BitFieldToStringFunc(
 	void const* p,
 	uint_t bitOffset,
@@ -35,6 +79,7 @@ bitflag enum Digest {
 	Title,     // "name value" in the title
 	ValueOnly, // no name
 	TitleValue = Title | ValueOnly,
+	Layer,     // a protocol layer; the innermost one makes the title
 }
 
 string_t stdIndexToString(size_t index) {
@@ -260,8 +305,15 @@ string_t getLayoutErrorString(
 	std.Error const* error
 ) {
 	return layout.m_isIncomplete ?
-		$"Incomplete packet: \e[34m%1\e[m of \e[34m%2\e[m bytes"(layout.m_bufferSize, layout.m_size) :
+		getIncompletePacketString(layout.m_bufferSize, layout.m_size) :
 		$"Malformed packet: \e[34m%1"(error.m_description);
+}
+
+string_t getIncompletePacketString(
+	size_t size,
+	size_t fullSize
+) {
+	return $"Incomplete packet: \e[34m%1\e[m of \e[34m%2\e[m bytes"(size, fullSize);
 }
 
 void representLayoutError(

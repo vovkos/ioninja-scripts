@@ -60,6 +60,7 @@ protected:
 	stdt.Array<Group> m_groupStack; // without groups nested in skipped ones
 	size_t m_skipLevel;             // 0 if not skipping; 1 + nesting level inside the skipped group otherwise
 	stdt.Array<ColorRange> m_colorRangeArray;
+	size_t m_fullSize; // of the packet, according to the "pduSizeFunc" attribute of a group
 
 public:
 	construct(
@@ -247,6 +248,8 @@ void DynamicLayoutRepresenter.represent(
 
 	try {
 		layoutFunc(layout);
+		if (m_fullSize > size && !m_foldedRootFlag)
+			representLayoutError(m_representation, getIncompletePacketString(size, m_fullSize));
 
 	catch:
 		string_t error = getLayoutErrorString(layout, std.getLastError());
@@ -459,6 +462,10 @@ jnc.DynamicLayoutSinkResult errorcode DynamicLayoutRepresenter.onGroupClosed(
 	void const* p,
 	size_t size
 ) {
+	PduSizeFunc thin* pduSizeFunc = decl.getAttributeValue("pduSizeFunc");
+	if (pduSizeFunc)
+		m_fullSize = offset + pduSizeFunc(p, size);
+
 	if (m_skipLevel && --m_skipLevel) // nested in a skipped group
 		return jnc.DynamicLayoutSinkResult.Continue;
 
@@ -503,11 +510,11 @@ void DynamicLayoutRepresenter.setItemBackColor(
 	size_t offset,
 	size_t size
 ) {
-	jnc.Attribute* attr = decl.findAttribute("backColor");
-	if (!attr)
+	variant_t value;
+	if (!decl.findAttributeValue("backColor", &value))
 		return;
 
-	uint_t color = attr.m_value;
+	uint_t color = value;
 	m_representation.m_lineAttr.m_backColor = color;
 	if (size) {
 		ColorRange range = { offset, size, color };
@@ -519,11 +526,11 @@ size_t DynamicLayoutRepresenter.setGroupBackColor(
 	jnc.ModuleItemDecl safe* decl,
 	size_t offset
 ) {
-	jnc.Attribute* attr = decl.findAttribute("backColor");
-	if (!attr)
+	variant_t value;
+	if (!decl.findAttributeValue("backColor", &value))
 		return -1;
 
-	uint_t color = attr.m_value;
+	uint_t color = value;
 	m_representation.m_lineAttr.m_backColor = color;
 	ColorRange range = { offset, 0, color };
 	size_t idx = m_colorRangeArray.m_count;

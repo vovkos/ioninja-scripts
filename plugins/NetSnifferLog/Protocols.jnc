@@ -1,9 +1,11 @@
 //..............................................................................
 //
-// Sniffer log protocol helpers (the layouts are in io_EthernetTemplates.jnc)
+// Sniffer log protocol helpers
 //
 
-import "io_EthernetTemplates.jnc"
+import "io_Ethernet.jnc"
+import "io_Loopback.jnc"
+import "io_RawIp.jnc"
 
 //..............................................................................
 

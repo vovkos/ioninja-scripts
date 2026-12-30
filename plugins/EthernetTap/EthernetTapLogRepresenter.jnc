@@ -165,7 +165,13 @@ void representPacketDigest(
 	}
 
 	representation.m_lineAttr.m_backColor = ui.StdColor.PastelGray;
-	representEthernetDigest(representation, hdr + 1, hdr.m_size, payloadPreviewIconIdx);
+	representPacketLayoutDigest(
+		representation,
+		io.layoutEthernet,
+		hdr + 1,
+		hdr.m_size - sizeof(uint32_t), // without CRC
+		payloadPreviewIconIdx
+	);
 
 	if (!(hdr.m_flags & EthernetTapPacketFlags.CrcValid)) {
 		representation.m_lineAttr.m_iconIdx = -1;
@@ -224,7 +230,7 @@ void layoutPacket(
 
 	dylayout (layout) {
 		[
-			@MetaLayerAttr,
+			@io.MetaLayerAttr,
 			name = "META",
 			digestFormatFunc = getBoundString~(,,, digest)
 		]
@@ -246,13 +252,13 @@ void layoutPacket(
 		}
 	}
 
-	layoutEthernet(layout, dataSize);
+	io.layoutEthernet(layout, dataSize);
 
 	dylayout (layout) {
 		[
 			name = "CRC",
 			nameStyle = "\e[1m",
-			backColor = ProtoColor.MetaLayer,
+			backColor = io.ProtoColor.MetaLayer,
 			formatFunc = getBoundString~(,,, crcString)
 		]
 		dyfield uint32_t crc;

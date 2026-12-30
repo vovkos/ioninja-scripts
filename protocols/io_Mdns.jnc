@@ -51,14 +51,6 @@ void layoutMdnsMessage(jnc.DynamicLayout* layout) {
 	}
 }
 
-[
-	packetTemplate,
-	name = "mDNS"
-]
-void layoutMdnsPacket(jnc.DynamicLayout* layout) {
-	layoutMdnsMessage(layout);
-}
-
 // digestFormatFunc of the root group
 
 string_t formatMdnsDigest(

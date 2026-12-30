@@ -26,6 +26,7 @@ org.jancy.io.udp
 [scripts]
 
 MdnsScannerSession.jnc
+io_MdnsTemplates.jnc
 MdnsScannerDispatchCode.jnc
 
 [dispatch-scripts]

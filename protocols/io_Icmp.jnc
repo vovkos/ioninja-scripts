@@ -3,6 +3,8 @@
 // ICMP (Internet control message protocol) packets
 //
 
+import "io_LayoutUtils.jnc"
+
 namespace io {
 
 //! \addtogroup proto-icmp
@@ -33,7 +35,8 @@ enum IcmpType: uint8_t {
 
 [
 	name = "ICMP",
-	digestFormatFunc = formatIcmpDigest
+	digestFormatFunc = formatIcmpDigest,
+	digest = log.Digest.Layer
 ]
 struct IcmpHdr {
 	[ name = "Type" ]
@@ -60,6 +63,44 @@ struct IcmpHdr {
 string_t formatIcmpDigest(void const* p) {
 	IcmpHdr const* hdr = (IcmpHdr const*)p;
 	return typeof(IcmpType).getValueName(&hdr.m_type);
+}
+
+//..............................................................................
+
+struct IcmpActions {
+	[ @UpdateChecksumAttr ]
+	void updateChecksum() {
+		IcmpHdr* icmpHdr = getIcmpHdr();
+		icmpHdr.m_checksum = 0;
+		icmpHdr.m_checksum = adjustIpChecksum(calcChecksum16(icmpHdr, dynamic sizeof(icmpHdr)));
+	}
+
+protected:
+	IcmpHdr* getIcmpHdr() {
+		return (IcmpHdr*)this - 1;
+	}
+}
+
+// . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+void layoutIcmp(
+	jnc.DynamicLayout* layout,
+	size_t size
+) {
+	size_t end = getPduEnd(layout, size);
+
+	dylayout (layout) {
+		[ @IcmpHdr, @TransportLayerAttr ]
+		dyfield icmp {
+			[ ungroup ]
+			dyfield IcmpHdr icmpHdr;
+
+			[ ungroup ]
+			dyfield IcmpActions actions;
+		}
+	}
+
+	layoutPayload(layout, "ICMP payload", getTailSize(layout, end));
 }
 
 //..............................................................................

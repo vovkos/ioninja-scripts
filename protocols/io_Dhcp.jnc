@@ -5,10 +5,10 @@
 
 import "io_base.jncx"
 import "io_SocketAddress.jnc"
-import "io_Ethernet.jnc"
 import "ui_Color.jnc"
 import "std_String.jnc"
 import "log_RepresenterUtils.jnc"
+import "io_LayoutUtils.jnc"
 
 namespace io {
 
@@ -46,7 +46,8 @@ enum DhcpCookie: uint32_t {
 
 [
 	name = "DHCP",
-	digestFormatFunc = formatDhcpDigest
+	digestFormatFunc = formatDhcpDigest,
+	digest = log.Digest.Layer
 ]
 struct DhcpHdr {
 	[ name = "Operation" ]
@@ -483,6 +484,9 @@ void layoutDhcpMessage(
 		[ ungroup ]
 		dyfield DhcpHdr hdr;
 
+		if (!layout.m_detailLevel)
+			return;
+
 		void const* p = &hdr + 1;
 		if (p < end) {
 			[
@@ -553,6 +557,20 @@ void layoutDhcpMessage(
 				binary
 			]
 			dyfield char padding[end - p];
+	}
+}
+
+//..............................................................................
+
+void layoutDhcp(
+	jnc.DynamicLayout* layout,
+	size_t size
+) {
+	dylayout (layout) {
+		[ @DhcpHdr, @AppLayerAttr ]
+		dyfield dhcp {
+			layoutDhcpMessage(layout, size);
+		}
 	}
 }
 

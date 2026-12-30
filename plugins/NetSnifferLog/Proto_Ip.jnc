@@ -102,7 +102,7 @@ void representDefragmentedIpDigest(
 ) {
 	representation.m_lineAttr.m_backColor = ui.StdColor.PastelCyan;
 	representation.addPlainText("Defragmented IP packet");
-	representIpDigest(representation, p, size);
+	representPacketLayoutDigest(representation, io.layoutIp, p, size);
 }
 
 void representDefragmentedIpDetails(
@@ -111,7 +111,7 @@ void representDefragmentedIpDetails(
 	size_t size,
 	uint_t foldFlags
 ) {
-	representPacketLayout(representation, layoutIp, p, size, foldFlags);
+	representPacketLayout(representation, io.layoutIp, p, size, foldFlags);
 }
 
 //..............................................................................
